@@ -21,7 +21,7 @@ class VideoController extends Controller
 
         // 1. Fetch Categories for Videos
         $categories = Category::query()
-            ->ofType('video')
+            ->where('type', 'video')
             ->where('is_active', true)
             ->with('coverMedia')
             ->withCount(['products' => function ($q) use ($types) {
@@ -39,7 +39,7 @@ class VideoController extends Controller
         // 2. If Category Selected, Fetch Videos/Courses and Group by Institution
         if ($categorySlug) {
             $activeCategory = Category::query()
-                ->ofType('video')
+                ->where('type', 'video')
                 ->where('slug', $categorySlug)
                 ->where('is_active', true)
                 ->first();

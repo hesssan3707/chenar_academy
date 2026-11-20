@@ -13,8 +13,9 @@
     @php($durationMinutes = $durationSeconds > 0 ? (int) floor($durationSeconds / 60) : 0)
     @php($durationRemainderSeconds = $durationSeconds > 0 ? $durationSeconds % 60 : 0)
     @php($hasFullVideo = ($product->type ?? null) === 'video' && (int) ($product->video?->media_id ?? 0) > 0)
-    @php($hasBookletFile = ($product->type ?? null) === 'note' && (int) ($product->booklet?->file_media_id ?? 0) > 0)
-    @php($bookletFileStreamUrl = $hasBookletFile && ($isPurchased ?? false) && auth()->check() ? route('panel.library.booklet.stream', ['product' => $product->slug]) : null)
+    @php($hasBookletFile = ($product->type ?? null) === 'note' && ($product->parts ?? collect())->contains(fn ($part) => (string) ($part->part_type ?? '') === 'file' && (int) ($part->media_id ?? 0) > 0))
+    @php($bookletFilePart = ($product->type ?? null) === 'note' ? ($product->parts ?? collect())->first(fn ($part) => (string) ($part->part_type ?? '') === 'file' && (int) ($part->media_id ?? 0) > 0) : null)
+    @php($bookletFileStreamUrl = $bookletFilePart && ($isPurchased ?? false) && auth()->check() ? route('panel.library.parts.stream', ['product' => $product->slug, 'part' => $bookletFilePart->id]) : null)
     @php($productTypeLabel = ($product->type ?? null) === 'video' ? 'ویدیو آموزشی' : (($product->type ?? null) === 'course' ? 'دوره آموزشی' : 'جزوه آموزشی'))
     @php($listingType = ($product->type ?? null) === 'note' ? 'note' : 'video')
     @php($backCategory = ($product->categories ?? collect())->firstWhere('type', (string) ($product->type ?? '')) ?: ($product->categories ?? collect())->first())
@@ -42,16 +43,9 @@
                     <div class="p-6 bg-black/20 border-b border-white/10">
                         <div class="spa-cover shadow-lg border border-white/5">
                             @if ($hasIntroVideo)
-                                <div class="relative cursor-pointer group" data-video-modal-url="{{ route('products.preview', $product->slug) }}" data-video-modal-title="{{ $product->title }}">
-                                    <img src="{{ $thumbUrl }}" alt="{{ $product->title }}" loading="lazy" onerror="this.onerror=null;this.src='{{ $placeholderThumb }}';" class="w-full rounded-xl border border-white/10">
-                                    <div class="absolute inset-0 flex items-center justify-center bg-black/30 group-hover:bg-black/50 transition-colors rounded-xl">
-                                        <div class="w-16 h-16 rounded-full bg-brand/80 flex items-center justify-center shadow-lg group-hover:scale-110 transition-transform">
-                                            <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="white" stroke="none">
-                                                <polygon points="5 3 19 12 5 21 5 3"></polygon>
-                                            </svg>
-                                        </div>
-                                    </div>
-                                </div>
+                                <video class="w-full rounded-xl border border-white/10" controls preload="metadata">
+                                    <source src="{{ route('products.preview', $product->slug) }}" type="video/mp4">
+                                </video>
                             @else
                                 <img src="{{ $thumbUrl }}" alt="{{ $product->title }}" loading="lazy" onerror="this.onerror=null;this.src='{{ $placeholderThumb }}';">
                             @endif
@@ -235,7 +229,7 @@
                                 </div>
 
                                 @php($previewImages = $previewImages ?? collect())
-                                @php($samplePdfUrl = (int) ($product->booklet?->sample_pdf_media_id ?? 0) > 0 ? route('media.stream', (int) $product->booklet->sample_pdf_media_id) : null)
+                                @php($samplePdfUrl = (($product->previewPdfMedia?->disk ?? null) === 'public' && ($product->previewPdfMedia?->id ?? null)) ? route('media.stream', $product->previewPdfMedia->id) : null)
                                 @if ($previewImages->isNotEmpty() || $samplePdfUrl)
                                     <div class="detail-section">
                                         <div class="detail-section__head">

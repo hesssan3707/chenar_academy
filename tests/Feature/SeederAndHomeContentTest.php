@@ -17,9 +17,12 @@ class SeederAndHomeContentTest extends TestCase
     {
         $this->seed(CatalogSeeder::class);
 
-        $this->assertDatabaseHas('categories', ['type' => 'post', 'slug' => 'news']);
-        $this->assertDatabaseHas('categories', ['type' => 'post', 'slug' => 'learning']);
-        $this->assertDatabaseHas('categories', ['type' => 'ticket', 'slug' => 'technical']);
+        $postTypeId = Category::typeId('post');
+        $ticketTypeId = Category::typeId('ticket');
+
+        $this->assertDatabaseHas('categories', ['category_type_id' => $postTypeId, 'slug' => 'news']);
+        $this->assertDatabaseHas('categories', ['category_type_id' => $postTypeId, 'slug' => 'learning']);
+        $this->assertDatabaseHas('categories', ['category_type_id' => $ticketTypeId, 'slug' => 'technical']);
 
         $this->assertGreaterThanOrEqual(3, Category::query()->where('type', 'post')->count());
         $this->assertGreaterThanOrEqual(3, Category::query()->where('type', 'ticket')->count());
@@ -29,14 +32,17 @@ class SeederAndHomeContentTest extends TestCase
     {
         $this->seed(CatalogSeeder::class);
 
-        $this->assertDatabaseHas('categories', ['type' => 'institution', 'slug' => 'iau']);
-        $this->assertDatabaseHas('categories', ['type' => 'institution', 'slug' => 'pnu']);
+        $institutionTypeId = Category::typeId('institution');
+        $noteTypeId = Category::typeId('note');
+
+        $this->assertDatabaseHas('categories', ['category_type_id' => $institutionTypeId, 'slug' => 'iau']);
+        $this->assertDatabaseHas('categories', ['category_type_id' => $institutionTypeId, 'slug' => 'pnu']);
 
         $iau = Category::query()->where('type', 'institution')->where('slug', 'iau')->first();
         $this->assertNotNull($iau);
 
         $this->assertDatabaseHas('categories', [
-            'type' => 'note',
+            'category_type_id' => $noteTypeId,
             'slug' => 'iau-math-1',
             'parent_id' => $iau->id,
             'icon_key' => 'math',

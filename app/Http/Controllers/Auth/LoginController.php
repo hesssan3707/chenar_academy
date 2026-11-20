@@ -51,25 +51,25 @@ class LoginController extends Controller
             $user = User::query()->where('phone', $validated['phone'])->first();
             if (! $user) {
                 throw ValidationException::withMessages([
-                    'phone' => 'شماره موبایل یافت نشد.',
+                    'phone' => 'Phone number not found.',
                 ]);
             }
 
             if (! $user->is_active) {
                 throw ValidationException::withMessages([
-                    'phone' => 'حساب کاربری غیرفعال است.',
+                    'phone' => 'Account is inactive.',
                 ]);
             }
 
             if (! is_string($user->password) || $user->password === '') {
                 throw ValidationException::withMessages([
-                    'password' => 'ورود با رمز عبور برای این حساب فعال نیست. لطفاً با کد یکبار مصرف وارد شوید.',
+                    'password' => 'Password login is not available for this account. Please login using OTP.',
                 ]);
             }
 
             if (! Hash::check((string) $validated['password'], (string) $user->password)) {
                 throw ValidationException::withMessages([
-                    'password' => 'رمز عبور اشتباه است.',
+                    'password' => 'Incorrect password.',
                 ]);
             }
 
@@ -77,7 +77,7 @@ class LoginController extends Controller
 
             $request->session()->regenerate();
 
-            $redirect = redirect()->route('home');
+            $redirect = redirect()->intended(route('panel.library.index'));
             if ($request->expectsJson()) {
                 return response()->json([
                     'ok' => true,
@@ -105,7 +105,7 @@ class LoginController extends Controller
         $guard->login($user, $request->boolean('remember'));
         $request->session()->regenerate();
 
-        $redirect = redirect()->route('home');
+        $redirect = redirect()->intended(route('panel.library.index'));
         if ($request->expectsJson()) {
             return response()->json([
                 'ok' => true,
@@ -133,39 +133,16 @@ class LoginController extends Controller
                 'password' => ['required', 'string', 'min:6', 'max:120', 'regex:'.$this->passwordPolicyRegex()],
             ]);
 
-            $user = User::query()->where('phone', $validated['phone'])->first();
-            if (! $user) {
+            if (! $guard->attempt(['phone' => $validated['phone'], 'password' => $validated['password']], $request->boolean('remember'))) {
                 throw ValidationException::withMessages([
-                    'phone' => 'شماره موبایل یافت نشد.',
+                    'phone' => 'اطلاعات ورود صحیح نیست.',
                 ]);
             }
 
-            if (! $user->is_active) {
-                throw ValidationException::withMessages([
-                    'phone' => 'حساب کاربری غیرفعال است.',
-                ]);
-            }
-
-            if (! is_string($user->password) || $user->password === '') {
-                throw ValidationException::withMessages([
-                    'password' => 'ورود با رمز عبور برای این حساب فعال نیست. لطفاً با کد یکبار مصرف وارد شوید.',
-                ]);
-            }
-
-            if (! Hash::check((string) $validated['password'], (string) $user->password)) {
-                throw ValidationException::withMessages([
-                    'password' => 'رمز عبور اشتباه است.',
-                ]);
-            }
-
-            if (! ($user->hasRole('admin') || $user->hasRole('super_admin'))) {
-                throw ValidationException::withMessages([
-                    'phone' => 'اجازه ورود به پنل مدیریت را ندارید.',
-                ]);
-            }
-
-            $guard->login($user, $request->boolean('remember'));
             $request->session()->regenerate();
+
+            $user = $guard->user();
+            $this->ensureAdminOrFail($request, $user, 'admin');
 
             $redirect = redirect()->intended(route('admin.dashboard'));
             if ($request->expectsJson()) {
@@ -186,19 +163,7 @@ class LoginController extends Controller
 
         if (! $user) {
             throw ValidationException::withMessages([
-                'phone' => 'شماره موبایل یافت نشد.',
-            ]);
-        }
-
-        if (! $user->is_active) {
-            throw ValidationException::withMessages([
-                'phone' => 'حساب کاربری غیرفعال است.',
-            ]);
-        }
-
-        if (! ($user->hasRole('admin') || $user->hasRole('super_admin'))) {
-            throw ValidationException::withMessages([
-                'phone' => 'اجازه ورود به پنل مدیریت را ندارید.',
+                'phone' => 'کاربری با این شماره تلفن پیدا نشد.',
             ]);
         }
 
@@ -206,6 +171,8 @@ class LoginController extends Controller
 
         $guard->login($user, $request->boolean('remember'));
         $request->session()->regenerate();
+
+        $this->ensureAdminOrFail($request, $user, 'admin');
 
         $redirect = redirect()->intended(route('admin.dashboard'));
         if ($request->expectsJson()) {
@@ -231,7 +198,7 @@ class LoginController extends Controller
 
         if (! $user) {
             throw ValidationException::withMessages([
-                'phone' => 'شماره موبایل یافت نشد.',
+                'phone' => 'Phone number not found.',
             ]);
         }
 
@@ -244,7 +211,7 @@ class LoginController extends Controller
         Auth::guard('web')->login($user);
         $request->session()->regenerate();
 
-        return redirect()->route('home');
+        return redirect()->intended(route('panel.library.index'));
     }
 
     public function logout(Request $request): RedirectResponse
@@ -306,7 +273,7 @@ class LoginController extends Controller
         $request->session()->regenerateToken();
 
         throw ValidationException::withMessages([
-            'phone' => 'اجازه ورود به پنل مدیریت را ندارید.',
+            'phone' => 'دسترسی ورود ادمین ندارید.',
         ]);
     }
 }

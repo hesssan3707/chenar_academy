@@ -371,11 +371,13 @@ class PanelLibraryAndOrdersTest extends TestCase
             'meta' => [],
         ]);
 
-        \App\Models\Booklet::query()->create([
+        $part = ProductPart::query()->create([
             'product_id' => $product->id,
-            'file_media_id' => $media->id,
-            'sample_pdf_media_id' => null,
-            'preview_image_media_ids' => [],
+            'part_type' => 'file',
+            'title' => 'فایل جزوه',
+            'sort_order' => 0,
+            'media_id' => $media->id,
+            'content' => null,
             'meta' => [],
         ]);
 
@@ -389,7 +391,7 @@ class PanelLibraryAndOrdersTest extends TestCase
         ]);
 
         $response = $this->actingAs($user)
-            ->get(route('panel.library.booklet.stream', ['product' => $product->slug]))
+            ->get(route('panel.library.parts.stream', ['product' => $product->slug, 'part' => $part->id]))
             ->assertOk();
 
         $contentDisposition = (string) $response->headers->get('Content-Disposition');

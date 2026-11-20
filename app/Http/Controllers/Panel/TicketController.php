@@ -32,7 +32,7 @@ class TicketController extends Controller
     public function create(): View
     {
         $categories = Category::query()
-            ->ofType('ticket')
+            ->where('type', 'ticket')
             ->where('is_active', true)
             ->orderBy('sort_order')
             ->orderBy('id')
@@ -60,7 +60,7 @@ class TicketController extends Controller
         ]);
 
         $category = Category::query()
-            ->ofType('ticket')
+            ->where('type', 'ticket')
             ->where('slug', (string) $validated['category'])
             ->where('is_active', true)
             ->first();

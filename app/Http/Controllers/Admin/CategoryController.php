@@ -10,7 +10,6 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
@@ -20,8 +19,8 @@ class CategoryController extends Controller
     public function index(): View
     {
         $categories = Category::query()
+            ->leftJoin('category_types', 'category_types.id', '=', 'categories.category_type_id')
             ->select('categories.*')
-            ->join('category_types', 'category_types.id', '=', 'categories.category_type_id')
             ->with('categoryType')
             ->orderByRaw("case category_types.key when 'institution' then 1 when 'video' then 2 when 'note' then 3 when 'post' then 4 when 'ticket' then 5 else 99 end")
             ->orderBy('categories.sort_order')
@@ -31,7 +30,7 @@ class CategoryController extends Controller
 
         $categoryGroups = [];
 
-        foreach ($categories->groupBy(fn (Category $category) => (string) ($category->categoryType?->key ?? '')) as $type => $typeCategories) {
+        foreach ($categories->groupBy('type') as $type => $typeCategories) {
             $type = (string) $type;
             $childrenByParent = [];
             foreach ($typeCategories as $category) {
@@ -67,10 +66,10 @@ class CategoryController extends Controller
                 $childrenIdsByParent[$parentId][] = (int) $category->id;
             }
 
-            if (in_array($type, ['note', 'video', 'post'], true)) {
+            if (in_array($type, ['note', 'video', 'course', 'post'], true)) {
                 $directIds = [];
 
-                if (in_array($type, ['note', 'video'], true)) {
+                if (in_array($type, ['note', 'video', 'course'], true)) {
                     $rows = DB::table('product_categories')
                         ->select(['category_id', 'product_id'])
                         ->whereIn('category_id', $categoryIds)
@@ -157,23 +156,25 @@ class CategoryController extends Controller
         return view('admin.categories.index', [
             'title' => 'دسته‌بندی‌ها',
             'categoryGroups' => $categoryGroups,
-            'typeTitles' => $this->categoryTypeTitles(),
+            'typeTitles' => CategoryType::query()->pluck('title', 'key')->all(),
         ]);
     }
 
     public function create(): View
     {
-        $categoryTypes = $this->categoryTypes();
-
         return view('admin.categories.form', [
             'title' => 'ایجاد دسته‌بندی',
             'category' => new Category([
                 'is_active' => true,
                 'sort_order' => 0,
             ]),
-            'categoryTypes' => $categoryTypes,
-            'typeTitles' => $this->categoryTypeTitles(),
-            'parents' => Category::query()->with('categoryType')->orderBy('category_type_id')->orderBy('title')->orderBy('id')->get(),
+            'types' => $this->availableTypes(),
+            'parents' => Category::query()
+                ->with('categoryType')
+                ->orderBy('category_type_id')
+                ->orderBy('title')
+                ->orderBy('id')
+                ->get(),
         ]);
     }
 
@@ -195,11 +196,9 @@ class CategoryController extends Controller
     {
         $categoryModel = Category::query()->with('coverMedia')->findOrFail($category);
 
-        $categoryTypes = $this->categoryTypes();
-
         $type = (string) ($categoryModel->type ?? '');
-        if (in_array($type, ['note', 'video'], true)) {
-            $descendantIds = $this->descendantCategoryIds($categoryModel->id, (int) ($categoryModel->category_type_id ?? 0));
+        if (in_array($type, ['note', 'video', 'course'], true)) {
+            $descendantIds = $this->descendantCategoryIds($categoryModel->id, $type);
             $hasProducts = DB::table('product_categories')->whereIn('category_id', $descendantIds)->exists();
             $categoryModel->setAttribute('related_count', $hasProducts ? 1 : 0);
         }
@@ -207,11 +206,10 @@ class CategoryController extends Controller
         return view('admin.categories.form', [
             'title' => 'ویرایش دسته‌بندی',
             'category' => $categoryModel,
-            'categoryTypes' => $categoryTypes,
-            'typeTitles' => $this->categoryTypeTitles(),
+            'types' => $this->availableTypes(),
             'parents' => Category::query()
-                ->where('id', '!=', $categoryModel->id)
                 ->with('categoryType')
+                ->where('id', '!=', $categoryModel->id)
                 ->orderBy('category_type_id')
                 ->orderBy('title')
                 ->orderBy('id')
@@ -226,12 +224,12 @@ class CategoryController extends Controller
         $validated = $this->validatePayload($request, $categoryModel);
 
         $categoryModel->forceFill([
-            'category_type_id' => $validated['category_type_id'],
+            'type' => $validated['type'],
             'parent_id' => $validated['parent_id'],
             'title' => $validated['title'],
             'icon_key' => $validated['icon_key'],
             'description' => $validated['description'],
-            'cover_media_id' => $validated['remove_cover_image'] ? null : $validated['cover_media_id'],
+            'cover_media_id' => $validated['cover_media_id'],
             'is_active' => $validated['is_active'],
             'sort_order' => $validated['sort_order'],
         ])->save();
@@ -243,8 +241,8 @@ class CategoryController extends Controller
     {
         $categoryModel = Category::query()->findOrFail($category);
         $type = (string) ($categoryModel->type ?? '');
-        if (in_array($type, ['note', 'video'], true)) {
-            $descendantIds = $this->descendantCategoryIds($categoryModel->id, (int) ($categoryModel->category_type_id ?? 0));
+        if (in_array($type, ['note', 'video', 'course'], true)) {
+            $descendantIds = $this->descendantCategoryIds($categoryModel->id, $type);
             if (DB::table('product_categories')->whereIn('category_id', $descendantIds)->exists()) {
                 return redirect()
                     ->route('admin.categories.edit', $categoryModel->id)
@@ -256,15 +254,11 @@ class CategoryController extends Controller
         return redirect()->route('admin.categories.index');
     }
 
-    private function descendantCategoryIds(int $rootCategoryId, int $categoryTypeId): array
+    private function descendantCategoryIds(int $rootCategoryId, string $type): array
     {
-        if ($rootCategoryId <= 0 || $categoryTypeId <= 0) {
-            return [];
-        }
-
         $categories = Category::query()
             ->select(['id', 'parent_id'])
-            ->where('category_type_id', $categoryTypeId)
+            ->where('category_type_id', Category::typeId($type))
             ->get();
 
         $childrenByParent = [];
@@ -296,15 +290,23 @@ class CategoryController extends Controller
 
     private function validatePayload(Request $request, ?Category $category = null): array
     {
+        $type = trim((string) $request->input('type', ''));
         $categoryTypeId = (int) $request->input('category_type_id', 0);
-        $uniqueTitleRule = Rule::unique('categories', 'title')->where('category_type_id', $categoryTypeId);
+
+        if ($categoryTypeId > 0) {
+            $type = (string) (CategoryType::keyForId($categoryTypeId) ?? $type);
+        }
+
+        $typeId = Category::typeId($type);
+        $uniqueTitleRule = Rule::unique('categories', 'title')->where('category_type_id', $typeId);
         if ($category?->id) {
             $uniqueTitleRule->ignore($category->id);
         }
 
         $validated = $request->validate([
-            'category_type_id' => ['required', 'integer', 'min:1', Rule::exists('category_types', 'id')],
-            'parent_id' => ['nullable', 'integer', 'min:1', Rule::exists('categories', 'id')->where('category_type_id', $categoryTypeId)],
+            'type' => ['nullable', 'string', 'max:20', 'required_without:category_type_id'],
+            'category_type_id' => ['nullable', 'integer', 'min:1', 'required_without:type', Rule::exists('category_types', 'id')],
+            'parent_id' => ['nullable', 'integer', 'min:1', Rule::exists('categories', 'id')->where('category_type_id', $typeId)],
             'title' => [
                 'required',
                 'string',
@@ -313,7 +315,6 @@ class CategoryController extends Controller
             ],
             'description' => ['nullable', 'string'],
             'cover_image' => ['nullable', 'file', 'image', 'max:5120'],
-            'remove_cover_image' => ['nullable', 'in:0,1'],
             'is_active' => ['nullable'],
             'sort_order' => ['nullable', 'integer', 'min:0', 'max:1000000'],
         ], [
@@ -325,53 +326,42 @@ class CategoryController extends Controller
         if ($baseSlug === '') {
             $baseSlug = 'category-'.now()->format('YmdHis');
         }
-        $slug = $category?->slug ?: $this->uniqueCategorySlug($categoryTypeId, $baseSlug);
+        $slug = $category?->slug ?: $this->uniqueCategorySlug($type, $baseSlug);
 
         $coverMedia = $this->storeUploadedMedia($request->file('cover_image'), 'public', 'uploads/category-covers');
 
         return [
-            'category_type_id' => (int) $validated['category_type_id'],
+            'type' => $type,
             'parent_id' => ($validated['parent_id'] ?? null) !== null ? (int) $validated['parent_id'] : null,
             'title' => trim((string) $validated['title']),
             'slug' => $slug,
             'icon_key' => $category?->icon_key,
             'description' => isset($validated['description']) && $validated['description'] !== '' ? (string) $validated['description'] : null,
             'cover_media_id' => $coverMedia?->id ?? (int) ($category?->cover_media_id ?? 0) ?: null,
-            'remove_cover_image' => $request->boolean('remove_cover_image'),
             'is_active' => $request->boolean('is_active'),
             'sort_order' => ($validated['sort_order'] ?? null) !== null ? (int) $validated['sort_order'] : 0,
         ];
     }
 
-    private function categoryTypes()
-    {
-        if (! Schema::hasTable('category_types')) {
-            return collect();
-        }
-
-        return CategoryType::query()->orderBy('id')->get(['id', 'key', 'title']);
-    }
-
-    private function categoryTypeTitles(): array
-    {
-        if (! Schema::hasTable('category_types')) {
-            return [];
-        }
-
-        return CategoryType::query()->pluck('title', 'key')->all();
-    }
-
-    private function uniqueCategorySlug(int $categoryTypeId, string $baseSlug): string
+    private function uniqueCategorySlug(string $type, string $baseSlug): string
     {
         $slug = $baseSlug;
         $suffix = 2;
 
-        while (Category::query()->where('category_type_id', $categoryTypeId)->where('slug', $slug)->exists()) {
+        while (Category::query()->where('category_type_id', Category::typeId($type))->where('slug', $slug)->exists()) {
             $slug = $baseSlug.'-'.$suffix;
             $suffix++;
         }
 
         return $slug;
+    }
+
+    private function availableTypes(): array
+    {
+        $defaults = ['institution', 'video', 'note', 'post', 'ticket'];
+        $existing = CategoryType::query()->orderBy('id')->pluck('key')->map(fn ($key) => (string) $key)->all();
+
+        return array_values(array_unique(array_merge($defaults, $existing)));
     }
 
     private function storeUploadedMedia(?UploadedFile $file, string $disk, string $directory): ?Media

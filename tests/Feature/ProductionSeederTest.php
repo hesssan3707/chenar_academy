@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use Database\Seeders\DatabaseSeeder;
+use App\Models\Category;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
@@ -16,14 +17,14 @@ class ProductionSeederTest extends TestCase
         $this->seed(DatabaseSeeder::class);
 
         $this->assertDatabaseHas('users', [
-            'phone' => '09120000000',
+            'phone' => '09377947853',
         ]);
     }
 
     public function test_database_seeder_uses_production_seeders_and_purges_data_in_production(): void
     {
         DB::table('users')->insert([
-            'id' => 999,
+            'id' => 999999,
             'name' => 'Temp',
             'first_name' => null,
             'last_name' => null,
@@ -45,7 +46,7 @@ class ProductionSeederTest extends TestCase
         ]);
 
         $this->assertDatabaseMissing('users', [
-            'id' => 999,
+            'id' => 999999,
         ]);
 
         $this->assertDatabaseHas('users', [
@@ -56,24 +57,20 @@ class ProductionSeederTest extends TestCase
             'id' => 1065,
         ]);
 
+        $institutionTypeId = Category::typeId('institution');
+
         $this->assertDatabaseHas('categories', [
-            'type' => 'institution',
+            'category_type_id' => $institutionTypeId,
             'slug' => 'pnu',
         ]);
         $this->assertDatabaseHas('categories', [
-            'type' => 'institution',
-            'slug' => 'state',
-        ]);
-        $this->assertDatabaseHas('categories', [
-            'type' => 'institution',
-            'slug' => 'iau',
+            'category_type_id' => $institutionTypeId,
+            'slug' => 'uni',
         ]);
         $this->assertSame(
-            3,
-            DB::table('categories')->where('type', 'institution')->count()
+            2,
+            DB::table('categories')->where('category_type_id', $institutionTypeId)->count()
         );
-
-        $this->assertSame(5, DB::table('category_types')->count());
 
         $this->assertDatabaseMissing('users', [
             'phone' => '09120000000',

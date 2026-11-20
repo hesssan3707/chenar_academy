@@ -469,6 +469,48 @@ html[data-theme='admin'] .admin-category-box .table-wrap {
     flex-wrap: wrap;
 }
 
+.admin-flash-stack {
+    display: grid;
+    gap: 12px;
+    margin-bottom: 18px;
+}
+
+.admin-flash {
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 14px 16px;
+    background: var(--panel);
+    box-shadow: 0 10px 24px rgba(15, 23, 42, 0.06);
+}
+
+.admin-flash__title {
+    font-size: 14px;
+    font-weight: 800;
+    color: var(--text);
+}
+
+.admin-flash__message {
+    margin-top: 4px;
+    font-size: 13px;
+    line-height: 1.7;
+    color: var(--muted);
+}
+
+.admin-flash--success {
+    border-color: rgba(16, 185, 129, 0.28);
+    background: rgba(16, 185, 129, 0.08);
+}
+
+.admin-flash--warning {
+    border-color: rgba(245, 158, 11, 0.28);
+    background: rgba(245, 158, 11, 0.08);
+}
+
+.admin-flash--danger {
+    border-color: rgba(244, 63, 94, 0.28);
+    background: rgba(244, 63, 94, 0.08);
+}
+
 html[data-theme='admin'] .panel form + .form-actions {
     margin-top: 20px;
 }

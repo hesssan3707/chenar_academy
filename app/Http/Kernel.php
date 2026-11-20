@@ -58,6 +58,7 @@ class Kernel extends HttpKernel
         'auth.basic' => \Illuminate\Auth\Middleware\AuthenticateWithBasicAuth::class,
         'auth.session' => \Illuminate\Session\Middleware\AuthenticateSession::class,
         'admin.panel' => \App\Http\Middleware\EnsureAdminPanelAccess::class,
+        'admin.flash' => \App\Http\Middleware\FlashAdminFormStatus::class,
         'admin.scope' => \App\Http\Middleware\AdminUserScope::class,
         'admin.permission' => \App\Http\Middleware\EnsureAdminUsersAccess::class,
         'admin.users' => \App\Http\Middleware\EnsureAdminUsersAccess::class,

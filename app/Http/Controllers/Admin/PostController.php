@@ -22,7 +22,7 @@ class PostController extends Controller
         $query = Post::query()->orderByDesc('published_at')->orderByDesc('id');
 
         if ($categoryId > 0) {
-            $category = Category::query()->ofType('post')->find($categoryId);
+            $category = Category::query()->where('type', 'post')->find($categoryId);
             if ($category) {
                 $descendantIds = $this->descendantCategoryIds($category->id, (int) $category->category_type_id);
                 $query->whereHas('categories', fn ($q) => $q->whereIn('categories.id', $descendantIds));

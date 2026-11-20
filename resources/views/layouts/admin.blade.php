@@ -165,6 +165,33 @@
                 </header>
 
                 <main class="admin-content">
+                    @php($adminToast = session('toast'))
+                    @php($adminFormErrors = $errors->all())
+                    @if ($adminToast || $adminFormErrors !== [])
+                        <div class="admin-flash-stack">
+                            @if ($adminToast)
+                                <div class="admin-flash admin-flash--{{ $adminToast['type'] ?? 'success' }}" role="status" aria-live="polite">
+                                    <div class="admin-flash__title">{{ $adminToast['title'] ?? 'پیام' }}</div>
+                                    @if (! empty($adminToast['message']))
+                                        <div class="admin-flash__message">{{ $adminToast['message'] }}</div>
+                                    @endif
+                                </div>
+                            @endif
+
+                            @if ($adminFormErrors !== [])
+                                <div class="admin-flash admin-flash--danger" role="alert" aria-live="assertive">
+                                    <div class="admin-flash__title">ثبت فرم با خطا روبه‌رو شد.</div>
+                                    <div class="admin-flash__message">
+                                        {{ $adminFormErrors[0] }}
+                                        @if (count($adminFormErrors) > 1)
+                                            <span>و {{ count($adminFormErrors) - 1 }} خطای دیگر.</span>
+                                        @endif
+                                    </div>
+                                </div>
+                            @endif
+                        </div>
+                    @endif
+
                     @yield('content')
                 </main>
             </div>
@@ -205,7 +232,7 @@
         </script>
 
         <script type="application/json" data-flashes>
-            @json(['toast' => session('toast'), 'otp_sent' => session('otp_sent')])
+            @json(['toast' => session('toast'), 'otp_sent' => session('otp_sent'), 'errors' => $errors->all()])
         </script>
     </body>
 </html>

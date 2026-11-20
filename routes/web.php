@@ -96,7 +96,7 @@ Route::prefix('admin')
 
 Route::prefix('admin')
     ->name('admin.')
-    ->middleware(['auth:admin', 'admin.panel', 'admin.scope'])
+    ->middleware(['auth:admin', 'admin.panel', 'admin.scope', 'admin.flash'])
     ->group(function () {
         Route::get('/', [AdminDashboardController::class, 'index'])->name('dashboard');
 
@@ -202,7 +202,7 @@ Route::prefix('courses')->name('courses.')->group(function () {
 });
 
 Route::prefix('products')->name('products.')->group(function () {
-    Route::get('/', [ProductController::class, 'all'])->name('index');
+    Route::get('/', [ProductController::class, 'index'])->name('index');
     Route::get('/all', fn () => redirect()->route('products.index', request()->query(), 301));
     Route::get('/{slug}/preview', [ProductController::class, 'streamPreview'])->name('preview');
     Route::get('/{slug}', [ProductController::class, 'show'])->name('show');

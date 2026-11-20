@@ -103,7 +103,7 @@ class CatalogSeeder extends Seeder
 
         foreach ($items as $item) {
             $institution = Category::query()
-                ->ofType('institution')
+                ->where('type', 'institution')
                 ->where('slug', $item['parent'])
                 ->first();
 
@@ -205,7 +205,7 @@ class CatalogSeeder extends Seeder
 
             $categorySlug = (string) ($item['category'] ?? '');
             if ($categorySlug !== '') {
-                $category = Category::query()->ofType('post')->where('slug', $categorySlug)->first();
+                $category = Category::query()->where('type', 'post')->where('slug', $categorySlug)->first();
                 if ($category) {
                     $post->categories()->syncWithoutDetaching([$category->id]);
                 }
@@ -254,7 +254,7 @@ class CatalogSeeder extends Seeder
 
             $categorySlug = $noteCategorySlugs[$i] ?? null;
             if ($categorySlug) {
-                $category = Category::query()->ofType('note')->where('slug', $categorySlug)->first();
+                $category = Category::query()->where('type', 'note')->where('slug', $categorySlug)->first();
                 if ($category) {
                     $product->categories()->syncWithoutDetaching([$category->id]);
                 }
@@ -294,7 +294,7 @@ class CatalogSeeder extends Seeder
 
             $categorySlug = $videoCategorySlugs[$i] ?? null;
             if ($categorySlug) {
-                $category = Category::query()->ofType('video')->where('slug', $categorySlug)->first();
+                $category = Category::query()->where('type', 'video')->where('slug', $categorySlug)->first();
                 if ($category) {
                     $product->categories()->syncWithoutDetaching([$category->id]);
                 }

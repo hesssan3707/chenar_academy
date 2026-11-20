@@ -10,6 +10,7 @@ use App\Models\ProductReview;
 use App\Models\Setting;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
@@ -19,126 +20,198 @@ class ProductController extends Controller
 {
     public function index(Request $request): View
     {
-        return $this->all($request);
-    }
+        $type = $request->query('type');
 
-    public function all(Request $request): View
-    {
-        $activeType = $request->query('type');
-        if (! $activeType || ! in_array($activeType, ['note', 'video'], true)) {
-            $activeType = 'all';
+        // Auto-detect type based on route name if not provided in query
+        if (! $type) {
+            if ($request->routeIs('videos.index')) {
+                $type = 'video';
+            } elseif ($request->routeIs('notes.index')) {
+                $type = 'note';
+            }
         }
 
-        $q = trim((string) $request->query('q', ''));
-        $categorySlug = trim((string) $request->query('category', ''));
+        $categorySlug = $request->query('category');
 
         $query = Product::query()
             ->where('status', 'published')
             ->whereIn('type', ['note', 'video', 'course'])
             ->orderByDesc('published_at');
 
-        if ($activeType === 'note') {
-            $query->where('type', 'note');
-        } elseif ($activeType === 'video') {
-            $query->whereIn('type', ['video', 'course']);
-        }
-
-        if ($q !== '') {
-            $query->where('title', 'like', '%'.$q.'%');
+        if ($type && in_array($type, ['note', 'video'], true)) {
+            if ($type === 'note') {
+                $query->where('type', 'note');
+            } elseif ($type === 'video') {
+                $query->whereIn('type', ['video', 'course']);
+            }
         }
 
         $categories = collect();
-        if (in_array($activeType, ['note', 'video'], true)) {
-            $categoryTypes = $activeType === 'video' ? ['video'] : [$activeType];
+        $activeInstitution = null;
+        $activeCategory = null;
+
+        if ($type && in_array($type, ['note', 'video'], true)) {
+            $typesForCategory = $type === 'note' ? ['note'] : ['video', 'course'];
+            $categoryTypes = $type === 'video' ? ['video', 'course'] : [$type];
 
             $rawCategories = Category::query()
-                ->ofTypes($categoryTypes)
+                ->whereIn('type', $categoryTypes)
                 ->where('is_active', true)
+                ->with('coverMedia')
+                ->withCount(['products' => function ($q) use ($typesForCategory) {
+                    $q->where('products.status', 'published')
+                        ->whereIn('products.type', $typesForCategory);
+                }])
+                ->whereHas('products', function ($q) use ($typesForCategory) {
+                    $q->where('products.status', 'published')
+                        ->whereIn('products.type', $typesForCategory);
+                })
                 ->orderBy('sort_order')
                 ->orderBy('id')
                 ->get();
 
-            if ($activeType === 'video') {
+            if ($type === 'video') {
                 $categories = $rawCategories
                     ->groupBy(function (Category $category) {
                         return ((int) ($category->parent_id ?? 0)).'|'.trim((string) ($category->title ?? ''));
                     })
-                    ->map(fn ($group) => $group->firstWhere('type', 'video') ?: $group->first())
+                    ->map(function ($group) {
+                        $preferred = $group->firstWhere('type', 'video') ?: $group->first();
+                        if ($preferred) {
+                            $preferred->setAttribute('products_count', (int) $group->sum('products_count'));
+                        }
+
+                        return $preferred;
+                    })
                     ->filter()
                     ->values();
             } else {
                 $categories = $rawCategories;
             }
 
-            if ($categorySlug !== '') {
+            if ($categorySlug) {
                 $activeCategories = Category::query()
-                    ->ofTypes($categoryTypes)
+                    ->whereIn('type', $categoryTypes)
                     ->where('slug', $categorySlug)
                     ->where('is_active', true)
+                    ->with('coverMedia')
                     ->get();
 
-                if ($activeType === 'video') {
-                    $activeCategory = $activeCategories->first();
-                    if ($activeCategory) {
+                $activeCategory = $type === 'video'
+                    ? ($activeCategories->firstWhere('type', 'video') ?: $activeCategories->first())
+                    : $activeCategories->first();
+
+                if ($activeCategory) {
+                    if ($type === 'video') {
                         $activeCategoryIds = Category::query()
-                            ->ofTypes($categoryTypes)
+                            ->whereIn('type', $categoryTypes)
                             ->where('is_active', true)
                             ->where('parent_id', $activeCategory->parent_id)
                             ->where('title', $activeCategory->title)
                             ->pluck('id')
                             ->map(fn ($id) => (int) $id)
                             ->all();
+                    } else {
+                        $activeCategoryIds = $activeCategories->pluck('id')->map(fn ($id) => (int) $id)->all();
+                    }
 
-                        $query->whereHas('categories', function ($q) use ($activeCategoryIds) {
-                            $q->whereIn('categories.id', $activeCategoryIds);
-                        });
-                    }
-                } else {
-                    $activeCategoryIds = $activeCategories->pluck('id')->map(fn ($id) => (int) $id)->all();
-                    if ($activeCategoryIds !== []) {
-                        $query->whereHas('categories', function ($q) use ($activeCategoryIds) {
-                            $q->whereIn('categories.id', $activeCategoryIds);
-                        });
-                    }
+                    $query->whereHas('categories', function ($q) use ($activeCategoryIds) {
+                        $q->whereIn('categories.id', $activeCategoryIds);
+                    });
                 }
             }
         }
 
-        $products = $query
-            ->with(['thumbnailMedia', 'institutionCategory'])
-            ->paginate(14)
-            ->withQueryString();
-
-        $purchasedProductIds = [];
-        $user = $request->user();
-        if ($user) {
-            $pageIds = $products->getCollection()->pluck('id')->all();
-            if ($pageIds !== []) {
-                $purchasedProductIds = $user
-                    ->productAccesses()
-                    ->whereIn('product_id', $pageIds)
-                    ->where(function ($query) {
-                        $query->whereNull('expires_at')->orWhere('expires_at', '>', now());
-                    })
-                    ->pluck('product_id')
-                    ->all();
+        if ($type && in_array($type, ['note', 'video'], true) && ! $activeCategory) {
+            $latestProducts = collect();
+            if ($type === 'video') {
+                $latestProducts = Product::query()
+                    ->where('status', 'published')
+                    ->whereIn('type', ['video', 'course'])
+                    ->orderByDesc('published_at')
+                    ->with(['thumbnailMedia', 'institutionCategory'])
+                    ->limit(10)
+                    ->get();
+            } elseif ($type === 'note') {
+                $latestProducts = Product::query()
+                    ->where('status', 'published')
+                    ->where('type', 'note')
+                    ->orderByDesc('published_at')
+                    ->with(['thumbnailMedia', 'institutionCategory'])
+                    ->limit(10)
+                    ->get();
             }
-        }
 
-        if ($request->headers->get('X-Products-All-Partial') === '1') {
-            return view('catalog.products.partials.all_results', [
-                'products' => $products,
+            $purchasedProductIds = [];
+            if (auth()->check()) {
+                $user = auth()->user();
+                if ($user instanceof \App\Models\User) {
+                    $purchasedProductIds = $user
+                        ->productAccesses()
+                        ->where(function ($query) {
+                            $query->whereNull('expires_at')->orWhere('expires_at', '>', now());
+                        })
+                        ->pluck('product_id')
+                        ->all();
+                }
+            }
+
+            return view('catalog.products.index', [
+                'products' => $latestProducts,
+                'activeType' => $type,
+                'categories' => $categories,
+                'activeInstitution' => $activeInstitution,
+                'activeCategory' => $activeCategory,
                 'purchasedProductIds' => $purchasedProductIds,
+                'spaPageBackgroundGroup' => $type === 'video' ? 'videos' : ($type === 'note' ? 'booklets' : 'other'),
             ]);
         }
 
-        return view('catalog.products.all', [
-            'products' => $products,
-            'activeType' => $activeType,
-            'q' => $q,
+        $cacheKey = 'content_cache.products.index.v3.'.sha1(json_encode([
+            'type' => $type,
             'category' => $categorySlug,
+        ], JSON_THROW_ON_ERROR));
+
+        $productIds = Cache::rememberForever($cacheKey, function () use ($query) {
+            return (clone $query)->pluck('id')->all();
+        });
+
+        $trackedKeys = Cache::get('content_cache_keys.products', []);
+        if (! in_array($cacheKey, $trackedKeys, true)) {
+            $trackedKeys[] = $cacheKey;
+            Cache::forever('content_cache_keys.products', $trackedKeys);
+        }
+
+        $productsById = Product::query()
+            ->whereIn('id', $productIds)
+            ->with(['thumbnailMedia', 'institutionCategory'])
+            ->get()
+            ->keyBy('id');
+
+        $products = collect($productIds)
+            ->map(fn (int $id) => $productsById->get($id))
+            ->filter();
+
+        $purchasedProductIds = [];
+        if ($request->user()) {
+            $purchasedProductIds = $request->user()
+                ->productAccesses()
+                ->whereIn('product_id', $products->pluck('id')->all())
+                ->where(function ($query) {
+                    $query->whereNull('expires_at')->orWhere('expires_at', '>', now());
+                })
+                ->pluck('product_id')
+                ->all();
+        }
+
+        return view('catalog.products.index', [
+            'products' => $products,
+            'activeType' => $type,
             'categories' => $categories,
+            'activeInstitution' => $activeInstitution,
+            'activeCategory' => $activeCategory,
             'purchasedProductIds' => $purchasedProductIds,
+            'spaPageBackgroundGroup' => $type === 'video' ? 'videos' : ($type === 'note' ? 'booklets' : 'other'),
         ]);
     }
 
@@ -147,7 +220,7 @@ class ProductController extends Controller
         $product = Product::query()
             ->where('slug', $slug)
             ->whereIn('type', ['note', 'video'])
-            ->with(['thumbnailMedia', 'booklet', 'parts', 'video.media', 'video.previewMedia', 'institutionCategory', 'categories'])
+            ->with(['thumbnailMedia', 'previewPdfMedia', 'parts', 'video.media', 'video.previewMedia', 'institutionCategory', 'categories'])
             ->firstOrFail();
 
         $user = request()->user();
@@ -197,7 +270,7 @@ class ProductController extends Controller
         }
 
         $previewImages = collect();
-        $previewIds = $product->booklet?->preview_image_media_ids;
+        $previewIds = $product->preview_image_media_ids;
         if (is_array($previewIds) && $previewIds !== []) {
             $ids = array_values(array_map('intval', $previewIds));
             $mediaById = Media::query()->whereIn('id', $ids)->get()->keyBy('id');

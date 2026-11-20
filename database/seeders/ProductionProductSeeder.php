@@ -29,7 +29,6 @@ class ProductionProductSeeder extends Seeder
 
             if (! $headerSkipped) {
                 $headerSkipped = true;
-
                 continue;
             }
 
@@ -59,7 +58,7 @@ class ProductionProductSeeder extends Seeder
             $subjectTitle = $this->detectSubjectTitle($title, $categoryNames);
             $categorySlug = $this->buildCategorySlug($institutionSlug, $subjectTitle);
 
-            $categoryType = $type === 'note' ? 'note' : 'video';
+            $categoryType = $type === 'note' ? 'note' : ($type === 'course' ? 'course' : 'video');
             $categoryId = (int) DB::table('categories')
                 ->where('category_type_id', Category::typeId($categoryType))
                 ->where('slug', $categorySlug)
@@ -119,14 +118,13 @@ class ProductionProductSeeder extends Seeder
     {
         $bySlug = DB::table('categories')
             ->where('category_type_id', Category::typeId('institution'))
-            ->whereIn('slug', ['pnu', 'state', 'iau'])
+            ->whereIn('slug', ['pnu', 'uni'])
             ->pluck('id', 'slug')
             ->all();
 
         return [
             'pnu' => (int) ($bySlug['pnu'] ?? 0),
-            'state' => (int) ($bySlug['state'] ?? 0),
-            'iau' => (int) ($bySlug['iau'] ?? 0),
+            'uni' => (int) ($bySlug['uni'] ?? 0),
         ];
     }
 
@@ -155,11 +153,7 @@ class ProductionProductSeeder extends Seeder
             return 'pnu';
         }
 
-        if (Str::contains($text, 'آزاد')) {
-            return 'iau';
-        }
-
-        return 'state';
+        return 'uni';
     }
 
     private function detectSubjectTitle(string $title, string $categoryNames): string
@@ -214,7 +208,7 @@ class ProductionProductSeeder extends Seeder
     private function truthy(string $value): bool
     {
         $v = mb_strtolower(trim($value));
-
         return in_array($v, ['1', 'true', 'yes', 'y', 'on', 't'], true);
     }
 }
+

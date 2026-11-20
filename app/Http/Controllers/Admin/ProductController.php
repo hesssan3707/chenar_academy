@@ -58,7 +58,7 @@ class ProductController extends Controller
 
                 if (in_array($activeCategoryType, ['note', 'video'], true)) {
                     $categoryOptions = Category::query()
-                        ->ofType($activeCategoryType)
+                        ->where('type', $activeCategoryType)
                         ->where('is_active', true)
                         ->orderBy('sort_order')
                         ->orderBy('title')
@@ -123,14 +123,14 @@ class ProductController extends Controller
                 'base_price' => 0,
             ]),
             'institutions' => Category::query()
-                ->ofType('institution')
+                ->where('type', 'institution')
                 ->where('is_active', true)
                 ->orderBy('sort_order')
                 ->orderBy('title')
                 ->orderBy('id')
                 ->get(),
             'categories' => Category::query()
-                ->ofTypes(['note', 'video'])
+                ->whereIn('type', ['note', 'video'])
                 ->where('is_active', true)
                 ->orderBy('category_type_id')
                 ->orderBy('sort_order')
@@ -171,14 +171,14 @@ class ProductController extends Controller
             'title' => 'ویرایش محصول',
             'product' => $productModel,
             'institutions' => Category::query()
-                ->ofType('institution')
+                ->where('type', 'institution')
                 ->where('is_active', true)
                 ->orderBy('sort_order')
                 ->orderBy('title')
                 ->orderBy('id')
                 ->get(),
             'categories' => Category::query()
-                ->ofTypes(['note', 'video'])
+                ->whereIn('type', ['note', 'video'])
                 ->where('is_active', true)
                 ->orderBy('category_type_id')
                 ->orderBy('sort_order')

@@ -103,7 +103,6 @@ class OtpController extends Controller
                     'parameters' => $parameters,
                 ]);
             $result = json_decode($response->getBody()->getContents());
-
             if($result->status == 1)
             {
                 OtpCode::query()->create([

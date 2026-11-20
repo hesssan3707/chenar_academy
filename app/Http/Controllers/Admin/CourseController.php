@@ -50,14 +50,14 @@ class CourseController extends Controller
                 'meta' => [],
             ]),
             'institutions' => Category::query()
-                ->ofType('institution')
+                ->where('type', 'institution')
                 ->where('is_active', true)
                 ->orderBy('sort_order')
                 ->orderBy('title')
                 ->orderBy('id')
                 ->get(),
             'categories' => Category::query()
-                ->ofType('video')
+                ->where('type', 'video')
                 ->where('is_active', true)
                 ->orderBy('sort_order')
                 ->orderBy('title')
@@ -126,14 +126,14 @@ class CourseController extends Controller
             'courseProduct' => $product,
             'course' => $courseModel,
             'institutions' => Category::query()
-                ->ofType('institution')
+                ->where('type', 'institution')
                 ->where('is_active', true)
                 ->orderBy('sort_order')
                 ->orderBy('title')
                 ->orderBy('id')
                 ->get(),
             'categories' => Category::query()
-                ->ofType('video')
+                ->where('type', 'video')
                 ->where('is_active', true)
                 ->orderBy('sort_order')
                 ->orderBy('title')

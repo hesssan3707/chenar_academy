@@ -16,7 +16,6 @@
             </div>
 
             @php($booklet = $booklet ?? null)
-            @php($bookletDetails = $bookletDetails ?? null)
             @php($isEdit = $booklet && $booklet->exists)
             @php($institutions = $institutions ?? collect())
             @php($categories = $categories ?? collect())
@@ -61,7 +60,7 @@
 
                         <label class="field">
                             <span class="field__label">دسته‌بندی</span>
-                            @php($categoryValue = old('category_id', (string) ($isEdit ? ($booklet?->categories()->whereHas('categoryType', fn ($q) => $q->where('key', 'note'))->value('categories.id') ?? '') : '')))
+                            @php($categoryValue = old('category_id', (string) ($isEdit ? ($booklet?->categories()->where('type', 'note')->value('categories.id') ?? '') : '')))
                             <select name="category_id" required>
                                 <option value="" @selected($categoryValue === '')>—</option>
                                 @foreach ($categories as $category)
@@ -79,23 +78,6 @@
                     <div class="grid admin-grid-2 admin-grid-2--flush">
                         <label class="field">
                             <span class="field__label">کاور (تصویر)</span>
-                            @if (($booklet?->thumbnail_media_id ?? null))
-                                <div class="post-cover-preview" style="max-width: 320px; margin-bottom: 8px;">
-                                    <button type="button"
-                                        style="all: unset; cursor: zoom-in; display: block; width: 100%; height: 100%;"
-                                        data-media-preview-src="{{ route('admin.media.stream', (int) $booklet->thumbnail_media_id) }}"
-                                        data-media-preview-type="image"
-                                        data-media-preview-label="پیش‌نمایش کاور جزوه">
-                                        <img src="{{ route('admin.media.stream', (int) $booklet->thumbnail_media_id) }}" alt="" style="width: 100%; height: 100%; object-fit: cover; display: block;">
-                                    </button>
-                                </div>
-                                <label class="cluster" style="margin-bottom: 8px;">
-                                    <input type="hidden" name="remove_cover_image" value="0">
-                                    <input type="checkbox" name="remove_cover_image" value="1" @checked(old('remove_cover_image') === '1')>
-                                    <span>حذف کاور فعلی</span>
-                                </label>
-                                <div class="field__hint">کاور فعلی. برای جایگزینی، تصویر جدید انتخاب کنید.</div>
-                            @endif
                             <input type="file" name="cover_image" accept="image/*">
                             @error('cover_image')
                                 <div class="field__error">{{ $message }}</div>
@@ -104,22 +86,6 @@
 
                         <label class="field">
                             <span class="field__label">فایل PDF جزوه</span>
-                            @php($hasExistingBookletFile = (int) ($bookletDetails?->file_media_id ?? 0) > 0)
-                            @if ($hasExistingBookletFile)
-                                <div class="field__hint" style="margin-bottom: 6px;">
-                                    <a class="btn btn--ghost btn--sm"
-                                       href="{{ route('admin.media.stream', (int) $bookletDetails->file_media_id) }}"
-                                       target="_blank"
-                                       rel="noopener">
-                                        دانلود فایل فعلی
-                                    </a>
-                                </div>
-                                <label class="cluster" style="margin-bottom: 8px;">
-                                    <input type="hidden" name="remove_booklet_file" value="0">
-                                    <input type="checkbox" name="remove_booklet_file" value="1" @checked(old('remove_booklet_file') === '1')>
-                                    <span>حذف فایل فعلی</span>
-                                </label>
-                            @endif
                             <input type="file" name="booklet_file" accept="application/pdf">
                             @error('booklet_file')
                                 <div class="field__error">{{ $message }}</div>
@@ -131,20 +97,10 @@
                         <label class="field">
                             <span class="field__label">نمونه PDF</span>
                             <input type="file" name="sample_pdf" accept="application/pdf">
-                            @if (($bookletDetails?->sample_pdf_media_id ?? null))
+                            @if (($booklet?->previewPdfMedia?->disk ?? null) === 'public' && ($booklet?->previewPdfMedia?->id ?? null))
                                 <div class="mt-2">
-                                    <a class="btn btn--ghost btn--sm"
-                                       href="{{ route('media.stream', (int) $bookletDetails->sample_pdf_media_id) }}"
-                                       target="_blank"
-                                       rel="noopener">
-                                        مشاهده نمونه
-                                    </a>
+                                    <a class="btn btn--ghost btn--sm" href="{{ route('media.stream', $booklet->previewPdfMedia->id) }}" target="_blank" rel="noopener">مشاهده نمونه</a>
                                 </div>
-                                <label class="cluster mt-2">
-                                    <input type="hidden" name="remove_sample_pdf" value="0">
-                                    <input type="checkbox" name="remove_sample_pdf" value="1" @checked(old('remove_sample_pdf') === '1')>
-                                    <span>حذف نمونه فعلی</span>
-                                </label>
                             @endif
                             @error('sample_pdf')
                                 <div class="field__error">{{ $message }}</div>
@@ -158,20 +114,9 @@
                             @if ($previewImages->isNotEmpty())
                                 <div class="mt-2" style="display: flex; gap: 8px; flex-wrap: wrap;">
                                     @foreach ($previewImages as $media)
-                                        <button type="button"
-                                            style="all: unset; cursor: zoom-in;"
-                                            data-media-preview-src="{{ route('media.stream', $media->id) }}"
-                                            data-media-preview-type="image"
-                                            data-media-preview-label="پیش‌نمایش تصویر جزوه">
-                                            <img src="{{ route('media.stream', $media->id) }}" alt="" style="width: 90px; height: 60px; object-fit: cover; border-radius: 8px; border: 1px solid rgba(0,0,0,0.1); display: block;">
-                                        </button>
+                                        <img src="{{ route('media.stream', $media->id) }}" alt="" style="width: 90px; height: 60px; object-fit: cover; border-radius: 8px; border: 1px solid rgba(0,0,0,0.1);">
                                     @endforeach
                                 </div>
-                                <label class="cluster mt-2">
-                                    <input type="hidden" name="remove_preview_images" value="0">
-                                    <input type="checkbox" name="remove_preview_images" value="1" @checked(old('remove_preview_images') === '1')>
-                                    <span>حذف تصاویر پیش‌نمایش فعلی</span>
-                                </label>
                             @endif
                             @error('preview_images')
                                 <div class="field__error">{{ $message }}</div>

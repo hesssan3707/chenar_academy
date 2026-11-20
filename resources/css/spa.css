@@ -613,6 +613,14 @@ body.spa-body {
     flex-shrink: 0;
 }
 
+.card-product > a,
+.card-product > .block {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-height: 0;
+}
+
 .card-product:hover {
     transform: scale(1.05);
     z-index: 10;
@@ -685,6 +693,7 @@ body.spa-body {
 .spa-cover {
     width: 100%;
     aspect-ratio: 16 / 9;
+    flex: 0 0 auto;
     border-radius: 14px;
     overflow: hidden;
     border: 1px solid var(--ds-border);
@@ -789,14 +798,19 @@ body.spa-body {
 
 .card-product__title {
     font-weight: 800;
-    font-size: 1rem;
-    line-height: 1.4;
+    font-size: 0.93rem;
+    line-height: 1.5;
+    margin: 0;
+    overflow: hidden;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
 }
 
 .card-product__price {
     border-radius: 14px;
     padding: 10px 12px;
-    font-size: 0.95rem;
+    font-size: 0.88rem;
 }
 
 .card-product__cta {
@@ -847,6 +861,7 @@ body.spa-body {
 
 .card-price-amount {
     white-space: nowrap;
+    font-size: 0.95rem;
 }
 
 .card-category:hover .card-category__title {
@@ -956,7 +971,8 @@ body.spa-body {
 }
 
 .card-product.card-product--home .card-product__title {
-    font-size: 0.92rem;
+    font-size: 0.84rem;
+    line-height: 1.45;
 }
 
 .home-price-row {
@@ -988,12 +1004,13 @@ body.spa-body {
     }
 
     .h-scroll-container .card-product:not(.card-product--home) .card-product__title {
-        font-size: 0.88rem;
+        font-size: 0.8rem;
+        line-height: 1.4;
     }
 
     .h-scroll-container .card-product:not(.card-product--home) .card-product__price {
-        padding: 8px 10px;
-        font-size: 0.85rem;
+        padding: 7px 9px;
+        font-size: 0.78rem;
     }
 
     .h-scroll-container .card-product:not(.card-product--home):hover {

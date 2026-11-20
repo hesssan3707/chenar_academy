@@ -23,42 +23,57 @@
 
     <!-- Goftino Widget Custom Positioning CSS -->
     <style>
-        /* Desktop positioning - higher and more to the left */
+        :root {
+            --goftino-desktop-bottom: 200px;
+            --goftino-desktop-right: 70px;
+            --goftino-tablet-bottom: 140px;
+            --goftino-tablet-right: 20px;
+            --goftino-mobile-bottom: calc(110px + env(safe-area-inset-bottom, 0px));
+            --goftino-mobile-right: 14px;
+        }
+
         @media (min-width: 1025px) {
             #goftino,
             .goftino-widget,
             [data-goftino],
+            div[id^="goftino"],
             iframe[src*="goftino"] {
-                bottom: 200px !important;
-                right: 70px !important;
+                bottom: var(--goftino-desktop-bottom) !important;
+                right: var(--goftino-desktop-right) !important;
+                left: auto !important;
+                top: auto !important;
                 position: fixed !important;
                 z-index: 9999 !important;
                 pointer-events: auto !important;
             }
         }
 
-        /* Tablet positioning - adjust for tablet screens */
         @media (min-width: 768px) and (max-width: 1024px) {
             #goftino,
             .goftino-widget,
             [data-goftino],
+            div[id^="goftino"],
             iframe[src*="goftino"] {
-                bottom: 220px !important;
-                right: 20px !important;
+                bottom: var(--goftino-tablet-bottom) !important;
+                right: var(--goftino-tablet-right) !important;
+                left: auto !important;
+                top: auto !important;
                 position: fixed !important;
                 z-index: 9999 !important;
                 pointer-events: auto !important;
             }
         }
 
-        /* Mobile positioning - adjust position only, no sizing restrictions */
         @media (max-width: 767px) {
             #goftino,
             .goftino-widget,
             [data-goftino],
+            div[id^="goftino"],
             iframe[src*="goftino"] {
-                bottom: 220px !important;
-                right: 15px !important;
+                bottom: var(--goftino-mobile-bottom) !important;
+                right: var(--goftino-mobile-right) !important;
+                left: auto !important;
+                top: auto !important;
                 position: fixed !important;
                 z-index: 9999 !important;
                 pointer-events: auto !important;
@@ -70,13 +85,13 @@
             }
         }
 
-        /* Small phones - extra clearance from navigation */
         @media (max-width: 480px) {
             #goftino,
             .goftino-widget,
             [data-goftino],
+            div[id^="goftino"],
             iframe[src*="goftino"] {
-                bottom: 200px !important;
+                bottom: calc(100px + env(safe-area-inset-bottom, 0px)) !important;
                 right: 12px !important;
             }
         }

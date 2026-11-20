@@ -2596,13 +2596,13 @@ function initAjaxAuthForms() {
 const parseFlashes = () => {
     const node = document.querySelector('[data-flashes]');
     if (!node) {
-        return { toast: null, otp_sent: null };
+        return { toast: null, otp_sent: null, errors: [] };
     }
 
     try {
         return JSON.parse(node.textContent || '{}');
     } catch {
-        return { toast: null, otp_sent: null };
+        return { toast: null, otp_sent: null, errors: [] };
     }
 };
 
@@ -2657,6 +2657,16 @@ document.addEventListener('DOMContentLoaded', () => {
     const flashes = parseFlashes();
     if (flashes.toast) {
         showToast(flashes.toast);
+        return;
+    }
+
+    const errors = Array.isArray(flashes.errors) ? flashes.errors.filter((item) => String(item || '').trim() !== '') : [];
+    if (errors.length > 0) {
+        showToast({
+            type: 'danger',
+            title: 'خطا',
+            message: errors[0],
+        });
     }
 });
 

@@ -3,8 +3,8 @@
 namespace App\Models;
 
 use App\Models\Builders\CategoryBuilder;
-use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -61,26 +61,6 @@ class Category extends Model
         $key = (string) (CategoryType::keyForId((int) ($this->category_type_id ?? 0)) ?? '');
 
         return $key;
-    }
-
-    public function scopeOfType(Builder $query, string $key): Builder
-    {
-        $id = self::typeId($key);
-        if ($id <= 0) {
-            return $query->whereRaw('1 = 0');
-        }
-
-        return $query->where('category_type_id', $id);
-    }
-
-    public function scopeOfTypes(Builder $query, array $keys): Builder
-    {
-        $ids = self::typeIds($keys);
-        if ($ids === []) {
-            return $query->whereRaw('1 = 0');
-        }
-
-        return $query->whereIn('category_type_id', $ids);
     }
 
     public static function typeId(string $key): int
