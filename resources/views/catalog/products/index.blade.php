@@ -105,38 +105,37 @@
                                                     <h4 class="card-product__title text-white line-clamp-2">{{ $product->title }}</h4>
                                                 </a>
 
-                                                <div class="card-product__cta">
-                                                   <div class="card-product__price mb-3">
-                                                      <div class="card-price-row">
-                                                           @php($currencyCode = strtoupper((string) ($commerceCurrency ?? 'IRR')))
-                                                           @php($currencyUnit = $currencyCode === 'IRT' ? 'تومان' : 'ریال')
-                                                           @php($originalPrice = $product->displayOriginalPrice($currencyCode))
-                                                           @php($finalPrice = $product->displayFinalPrice($currencyCode))
-                                                           @if($product->hasDiscount())
-                                                               <div class="card-price-stack flex flex-col">
-                                                                   <span class="text-xs text-muted line-through">{{ number_format($originalPrice) }}</span>
-                                                                   <span class="card-price-amount text-brand font-bold">{{ number_format($finalPrice) }} <span class="text-xs">{{ $currencyUnit }}</span></span>
-                                                               </div>
-                                                           @else
-                                                               <div class="card-price-stack">
-                                                                   <span class="card-price-amount text-brand font-bold">{{ number_format($finalPrice) }} <span class="text-xs">{{ $currencyUnit }}</span></span>
-                                                               </div>
-                                                           @endif
-                                                           @if (! $purchased)
-                                                               <form method="post" action="{{ route('cart.items.store') }}" class="cart-inline-form">
-                                                                   @csrf
-                                                                   <input type="hidden" name="product_id" value="{{ $product->id }}">
-                                                                   <button class="cart-inline-icon" type="submit" aria-label="افزودن به سبد خرید">
-                                                                       <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                                                                           <circle cx="9" cy="21" r="1"></circle>
-                                                                           <circle cx="20" cy="21" r="1"></circle>
-                                                                           <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path>
-                                                                       </svg>
-                                                                   </button>
-                                                               </form>
-                                                           @endif
-                                                       </div>
-                                                   </div>
+                                            <div class="card-product__cta">
+                                                <div class="card-product__price mb-3">
+                                                    <div class="card-price-row">
+                                                        @php($currencyCode = strtoupper((string) ($commerceCurrency ?? 'IRR')))
+                                                        @php($currencyUnit = $currencyCode === 'IRT' ? 'تومان' : 'ریال')
+                                                        @php($originalPrice = $product->displayOriginalPrice($currencyCode))
+                                                        @php($finalPrice = $product->displayFinalPrice($currencyCode))
+                                                        @if($product->hasDiscount())
+                                                            <div class="card-price-stack card-price-stack--discount">
+                                                                <span class="text-xs text-muted line-through">{{ number_format($originalPrice) }}</span>
+                                                                <span class="card-price-amount text-brand font-bold">{{ number_format($finalPrice) }} <span class="text-xs">{{ $currencyUnit }}</span></span>
+                                                            </div>
+                                                        @else
+                                                            <div class="card-price-stack">
+                                                                <span class="card-price-amount text-brand font-bold">{{ number_format($finalPrice) }} <span class="text-xs">{{ $currencyUnit }}</span></span>
+                                                            </div>
+                                                        @endif
+                                                        @if (! $purchased)
+                                                            <form method="post" action="{{ route('cart.items.store') }}" class="cart-inline-form">
+                                                                @csrf
+                                                                <input type="hidden" name="product_id" value="{{ $product->id }}">
+                                                                <button class="cart-inline-icon" type="submit" aria-label="افزودن به سبد خرید">
+                                                                    <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                                                        <circle cx="9" cy="21" r="1"></circle>
+                                                                        <circle cx="20" cy="21" r="1"></circle>
+                                                                        <path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path>
+                                                                    </svg>
+                                                                </button>
+                                                            </form>
+                                                        @endif
+                                                    </div>
                                                 </div>
                                             </div>
                                         @endforeach
