@@ -1,84 +1,44 @@
 # Chenar Academy
 
-A Persian (RTL) educational commerce platform built with Laravel. Chenar Academy sells and delivers study booklets (notes), video lessons, and structured courses, and provides a full customer panel, a role/permission-based admin panel, ticketing, surveys, a blog, and online payment integration.
+A Persian (RTL) educational commerce platform built with Laravel. It publishes and sells study booklets (notes), recorded video lessons, and structured courses, and ships with a customer library, a role-based admin panel, ticketing, surveys, a blog, and online payments.
 
-The user interface is Persian and right-to-left, but this document is written in English for developers and maintainers.
-
----
-
-## Table of contents
-
-- [Features](#features)
-- [Tech stack](#tech-stack)
-- [Requirements](#requirements)
-- [Installation](#installation)
-- [Environment configuration](#environment-configuration)
-- [Database, migrations, and seeders](#database-migrations-and-seeders)
-- [Running the application](#running-the-application)
-- [Default accounts](#default-accounts)
-- [Authentication](#authentication)
-- [Commerce and payments](#commerce-and-payments)
-- [Media and protected streaming](#media-and-protected-streaming)
-- [Theming](#theming)
-- [Authorization and admin permissions](#authorization-and-admin-permissions)
-- [Application structure](#application-structure)
-- [Route overview](#route-overview)
-- [Testing](#testing)
-- [Deployment notes](#deployment-notes)
-- [Troubleshooting](#troubleshooting)
-- [License](#license)
+The interface is Persian and right-to-left; this document is in English for developers and maintainers.
 
 ---
 
-## Features
+## About the project
 
-### Public site
+Chenar Academy is an **EdTech / online education** platform for Iranian university students and exam candidates. It combines an educational content storefront with a digital delivery system: customers buy a product once and then stream it from a personal library, while admins manage content, orders, payments, and student support from one panel.
 
-- Home page with banners, featured products, latest posts, and configurable site content.
-- Product catalog (`/products`) with filtering by type, institution, and category, plus search and pagination.
-- Separate catalog views for booklets (`/booklets`) and videos (`/videos`).
-- Course pages (`/courses/{slug}`) with sections and lessons, and free preview lessons.
-- Product detail pages with image previews, descriptions, reviews, and ratings.
-- Blog with categorized posts and block-based post content.
-- About and contact pages; contact form submission.
-- Survey modal and response submission.
-- SPA-like navigation, page transitions, site loader, auth modals, and a mobile-style bottom navigation.
+### Field of activity
 
-### Commerce
+| Area | What the platform does |
+| --- | --- |
+| Educational publishing | Distributes study booklets and lecture notes as protected digital files. |
+| Online video education | Sells recorded video lessons and multi-section courses with previews. |
+| Exam preparation | Targets final exams, MSc/PhD entrance exams, and university admissions. |
+| Skills training | Offers specialized software training and educational webinars. |
+| Digital commerce | Handles carts, coupons, discounts, taxes, and IRR/IRT pricing. |
+| Academic institutions | Organizes content by institution (e.g., PNU, IAU) and subject category. |
+| Student services | Provides purchase-based library access, order history, and support tickets. |
 
-- Shopping cart with per-user active cart and currency handling (`IRR` / `IRT`).
-- Checkout with coupon codes, tax calculation, and invoice summary.
-- Online payment through Zarinpal (sandbox in non-production environments).
-- Manual card-to-card payment with receipt upload and admin approval/rejection.
-- Mock/Fake payment gateway for local development.
-- Order lifecycle: `pending`, `pending_review`, `paid`, `rejected`, `cancelled`, and `checked_out`.
-- Product access records (`product_accesses`) with configurable expiration days.
-- Coupons with per-user redemption tracking.
-- Product discounts (percentage/fixed) applied per product or per category.
+Primary users: university students, entrance-exam candidates, and educational institutions/tutors who publish content on the platform.
 
-### Customer panel
+### Product types
 
-- Library of purchased products.
-- Streaming access to purchased videos, booklets, product parts, and course lessons.
-- Order history and order details.
-- Support tickets with messaging and closing.
-- Profile management and password change.
+The catalog is built around three purchasable types: **notes/booklets** (downloadable study material), **videos** (a single recorded lesson), and **courses** (structured sections containing multiple lessons). Products can also expose previews, files, reviews, and time-limited access, and are organized by institution and subject category.
 
-### Admin panel
+---
 
-- Separate admin guard and dashboard.
-- User management, including manual product access grants.
-- Category management with typed categories (institution, video, note, ticket, post).
-- Products, courses, booklets (notes), and videos.
-- Orders (including card-to-card receipt review) and payments.
-- Coupons and category-wide discounts.
-- Blog posts, banners, social links, and site settings.
-- Product review moderation (approve/reject).
-- Surveys and survey results.
-- Support tickets.
-- Media library with uploads and streaming.
-- Roles and granular permissions.
-- Per-admin user scoping (limit the admin panel to a selected user).
+## Feature highlights
+
+**Storefront** — home page with banners and featured content, product catalog with type/institution/category filters and search, dedicated booklet (`/booklets`) and video (`/videos`) catalogs, course pages with free preview lessons, product reviews, blog, about/contact, and surveys. The public UI uses SPA-like navigation, page transitions, and a mobile-style bottom nav. Additional capabilities include product parts and previews, review moderation, banners and social links, configurable site settings, and Jalali date support in admin forms.
+
+**Commerce** — per-user cart, checkout with coupons and tax, Zarinpal online payment, manual card-to-card payment with receipt review, and a mock gateway for local development. Purchases create time-limited product access records.
+
+**Customer panel** (`/panel`) — library of purchased products, streaming for videos, booklets, product parts, and lessons, order history, profile/password management, and support tickets.
+
+**Admin panel** (`/admin`) — separate admin guard and dashboard; management of users and manual access grants, categories, products, courses, booklets, videos, orders, payments, coupons, category discounts, posts, banners, social links, settings, review moderation, surveys, tickets, media, roles, and granular permissions. Admins can also scope the panel to a single user.
 
 ---
 
@@ -87,619 +47,286 @@ The user interface is Persian and right-to-left, but this document is written in
 | Layer | Technology |
 | --- | --- |
 | Backend | PHP 8.1+, Laravel 10.50 |
-| Database | MySQL / MariaDB (SQLite supported for tests) |
-| Frontend | Blade templates, vanilla JavaScript, custom CSS design system |
-| Asset bundler | Vite 7 + `laravel-vite-plugin` |
+| Database | MySQL / MariaDB (SQLite for tests) |
+| Frontend | Blade, vanilla JavaScript, custom CSS design system |
+| Assets | Vite 7 + `laravel-vite-plugin` |
 | Auth | Session auth, separate `admin` guard, OTP login |
 | SMS | SMS.ir HTTP API |
-| Payments | Zarinpal PHP SDK, mock gateway, card-to-card |
-| Dates | `morilog/jalali` (Jalali calendar), `@majidh1/jalalidatepicker` |
-| Testing | PHPUnit 10 (SQLite in-memory) |
-| Code style | Laravel Pint |
+| Payments | Zarinpal SDK, mock gateway, card-to-card |
+| Dates | `morilog/jalali`, `@majidh1/jalalidatepicker` |
+| Testing / style | PHPUnit 10, Laravel Pint |
 
-No JavaScript framework is used. The frontend is server-rendered Blade with progressive enhancement in `resources/js/app.js` and `resources/js/spa.js`.
+No JavaScript framework is used; the frontend is server-rendered Blade enhanced by `resources/js/app.js` and `resources/js/spa.js`.
 
----
-
-## Requirements
-
-- PHP **8.1** or newer with the usual Laravel extensions (`openssl`, `pdo`, `mbstring`, `tokenizer`, `xml`, `ctype`, `json`, `bcmath`, `fileinfo`, `curl`).
-- Composer 2.
-- Node.js 18+ and npm (for building assets).
-- MySQL 5.7+ / MariaDB 10.3+ (or SQLite for testing).
-- Optional: an FTP/SFTP account for protected video storage.
-- Optional: SMS.ir account for OTP delivery.
-- Optional: Zarinpal merchant ID for real payments.
+**Requirements:** PHP 8.1+ with standard Laravel extensions, Composer 2, Node.js 18+/npm, and MySQL 5.7+/MariaDB 10.3+ (or SQLite). FTP/SFTP storage, SMS.ir, and a Zarinpal merchant ID are optional and only needed for those integrations.
 
 ---
 
 ## Installation
 
-### 1. Clone the repository
-
 ```bash
 git clone https://github.com/hesssan3707/chenar_academy.git
 cd chenar_academy
-```
-
-### 2. Install PHP dependencies
-
-```bash
 composer install
-```
-
-### 3. Create the environment file
-
-Windows (PowerShell / CMD):
-
-```powershell
-copy .env.example .env
-```
-
-Linux/macOS:
-
-```bash
-cp .env.example .env
-```
-
-### 4. Generate the application key
-
-```bash
+copy .env.example .env       # Windows; use: cp .env.example .env on Linux/macOS
 php artisan key:generate
 ```
 
-### 5. Configure the database
-
-Create a database (for example `chenar`) and update the `DB_*` values in `.env`. See [Environment configuration](#environment-configuration).
-
-### 6. Run migrations and seeders
+Create a database, update `DB_*` in `.env` (see [Environment configuration](#environment-configuration)), then:
 
 ```bash
 php artisan migrate
 php artisan db:seed
-```
-
-> **Warning:** when `APP_ENV=production`, `db:seed` runs `ProductionDatabaseSeeder`, which **truncates all tables** before importing the production dataset. Never run it against a live database unless that is intentional.
-
-### 7. Create the storage symlink
-
-```bash
 php artisan storage:link
-```
-
-This is required for images and public media served from `storage/app/public`.
-
-### 8. Install and build frontend assets
-
-```bash
 npm install
 npm run build
-```
-
-For local development with hot reload:
-
-```bash
-npm run dev
-```
-
-### 9. Start the application
-
-```bash
 php artisan serve
 ```
 
-Then open the URL printed by Artisan (usually `http://127.0.0.1:8000`).
+Open the URL printed by Artisan (usually `http://127.0.0.1:8000`). Use `npm run dev` instead of `npm run build` for hot reload.
 
-### XAMPP / subdirectory installation
+> **Warning:** with `APP_ENV=production`, `db:seed` runs `ProductionDatabaseSeeder`, which **truncates all tables** before importing the production dataset. Never run it against a live database unless that is intentional.
 
-This project is commonly served from XAMPP at `C:\xampp\htdocs\chenar_academy`. Two options work:
+### Useful commands
 
-1. **Serve the `public` directory directly** — open `http://localhost/chenar_academy/public/`.
-2. **Create a virtual host** whose `DocumentRoot` points to `C:\xampp\htdocs\chenar_academy\public`.
+```bash
+php artisan optimize:clear          # clear config/route/view caches
+php artisan migrate:fresh --seed    # rebuild local data (destructive)
+php artisan route:list              # inspect registered routes
+php artisan tinker                  # interactive shell
+```
 
-Keep `APP_URL` and `ASSET_URL` consistent with the URL you actually use, for example:
+If configuration or asset changes are not reflected, clear caches and rebuild: `php artisan optimize:clear && npm run build`. Ensure `storage/` and `bootstrap/cache/` are writable by the web server.
+
+### XAMPP / subdirectory
+
+This project is commonly served from XAMPP at `C:\xampp\htdocs\chenar_academy`. Either open `http://localhost/chenar_academy/public/` or create a virtual host whose `DocumentRoot` points to the `public` directory. Keep `APP_URL`/`ASSET_URL` consistent with the URL you use:
 
 ```env
 APP_URL=http://localhost/chenar_academy/public
 ASSET_URL=http://localhost/chenar_academy/public
 ```
 
-`vite.config.js` currently hardcodes the asset base path:
-
-```js
-base: '/chenar_academy/public/build/',
-```
-
-Update this value (and rebuild assets) if you deploy under a different path or domain.
+`vite.config.js` hardcodes `base: '/chenar_academy/public/build/'`; update it and rebuild assets if you deploy under another path or domain.
 
 ---
 
 ## Environment configuration
 
-Copy `.env.example` to `.env` and adjust the values below.
+Copy `.env.example` to `.env` and adjust these values.
 
-### Application
-
-| Variable | Description | Example |
-| --- | --- | --- |
-| `APP_NAME` | Application name shown in the UI and emails | `Chenar Academy` |
-| `APP_ENV` | `local`, `testing`, `staging`, or `production` | `local` |
-| `APP_KEY` | Encryption key (generated by `key:generate`) | `base64:...` |
-| `APP_DEBUG` | Show detailed errors; keep `false` in production | `true` |
-| `APP_URL` | Base URL used for URL generation | `http://localhost/chenar_academy/public` |
-| `ASSET_URL` | Base URL for `asset()` (defaults to `${APP_URL}public`) | `http://localhost/chenar_academy/public` |
-
-### Database
+### Core
 
 | Variable | Description |
 | --- | --- |
-| `DB_CONNECTION` | `mysql`, `mariadb`, or `sqlite` |
-| `DB_HOST` | Database host |
-| `DB_PORT` | Database port (default `3306`) |
-| `DB_DATABASE` | Database name |
-| `DB_USERNAME` | Database user |
-| `DB_PASSWORD` | Database password |
+| `APP_NAME` | Application name shown in the UI and emails. |
+| `APP_ENV` | `local`, `testing`, `staging`, or `production`. |
+| `APP_KEY` | Encryption key generated by `key:generate`. |
+| `APP_DEBUG` | Show detailed errors; keep `false` in production. |
+| `APP_URL` / `ASSET_URL` | Base URL for URL generation and `asset()`. |
+| `DB_CONNECTION`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD` | Database connection. |
+| `SESSION_DRIVER` | `database` here (run migrations first). |
+| `CACHE_DRIVER`, `QUEUE_CONNECTION` | `file` and `sync` by default. |
+| `FILESYSTEM_DISK` | Default disk (`local`). |
 
-### Session and cache
-
-| Variable | Description |
-| --- | --- |
-| `SESSION_DRIVER` | `database` in this project (run migrations first) |
-| `SESSION_LIFETIME` | Session lifetime in minutes |
-| `CACHE_DRIVER` | `file` by default |
-| `QUEUE_CONNECTION` | `sync` by default |
-
-### Filesystem and video storage
+### Integrations
 
 | Variable | Description |
 | --- | --- |
-| `FILESYSTEM_DISK` | Default disk (`local`) |
-| `VIDEOS_FTP_HOST` | FTP/SFTP host for protected video files |
-| `VIDEOS_FTP_USERNAME` | FTP username |
-| `VIDEOS_FTP_PASSWORD` | FTP password |
-| `VIDEOS_FTP_PORT` | FTP port (default `21`) |
-| `VIDEOS_FTP_ROOT` | Root directory on the FTP server |
-| `VIDEOS_FTP_PASSIVE` | Passive mode (`true`/`false`) |
-| `VIDEOS_FTP_SSL` | Use FTPS (`true`/`false`) |
-| `VIDEOS_FTP_TIMEOUT` | Connection timeout in seconds |
+| `VIDEOS_FTP_HOST`, `VIDEOS_FTP_USERNAME`, `VIDEOS_FTP_PASSWORD` | FTP/SFTP access for protected video files. |
+| `VIDEOS_FTP_PORT`, `VIDEOS_FTP_ROOT`, `VIDEOS_FTP_PASSIVE`, `VIDEOS_FTP_SSL`, `VIDEOS_FTP_TIMEOUT` | FTP connection options (port `21`, passive on, SSL off, 30s timeout). |
+| `SMS_IR_URL`, `SMS_IR_API_KEY`, `SMS_IR_TEMPLATE_ID` | SMS.ir credentials; all three are required for OTP login. |
+| `ZARINPAL_MERCHANT_ID` | Zarinpal merchant ID for online payments. |
 
-The `videos` disk defined in `config/filesystems.php` uses these values. If they are empty, keep videos on a local disk and adjust the disk configuration to match your infrastructure.
+The `videos` disk in `config/filesystems.php` uses the FTP variables; leave them empty to keep videos on a local disk. Mail uses the standard Laravel `MAIL_*` variables.
 
-### SMS (OTP)
+Payment gateway selection (`AppServiceProvider`): `APP_ENV=local` uses `MockPaymentGateway`; every other environment uses `ZarinpalGateway`, which runs in **sandbox** unless `APP_ENV=production`. Card-to-card is always available and reviewed manually by an admin.
 
-| Variable | Description |
-| --- | --- |
-| `SMS_IR_URL` | SMS.ir API endpoint |
-| `SMS_IR_API_KEY` | SMS.ir API key |
-| `SMS_IR_TEMPLATE_ID` | SMS.ir template ID |
+### Application settings
 
-OTP login and registration require all three values. If they are missing, OTP endpoints return a configuration error — use password login in local development instead.
+Runtime options are stored in the `settings` table and edited in **Admin → Settings**. Common keys:
 
-### Payments
-
-| Variable | Description |
-| --- | --- |
-| `ZARINPAL_MERCHANT_ID` | Zarinpal merchant ID |
-
-Payment gateway selection (`app/Providers/AppServiceProvider.php`):
-
-- `APP_ENV=local` → `MockPaymentGateway` (no real charges).
-- Any other environment → `ZarinpalGateway`, which uses **sandbox mode** unless `APP_ENV=production`.
-- Card-to-card is always available and reviewed manually by an admin.
-
-### Mail
-
-Standard Laravel mail variables (`MAIL_MAILER`, `MAIL_HOST`, `MAIL_PORT`, etc.).
+- Commerce: `commerce.currency`, `commerce.tax_percent`, `commerce.access_expiration_days`
+- Reviews: `commerce.reviews.public`, `commerce.ratings.public`, `commerce.reviews.require_approval`
+- Card-to-card: `commerce.card_to_card.card1.name` / `.number`, `commerce.card_to_card.card2.name` / `.number`
+- Site: `social.instagram.url`, `social.telegram.url`, `social.youtube.url`, `theme.active`
 
 ---
 
-## Database, migrations, and seeders
+## Database and seeders
 
-### Migrations
-
-All schema changes live in `database/migrations`. Key areas:
-
-- Users, roles, permissions, OTP codes, sessions, password resets.
-- Media library.
-- Catalog: `categories`, `category_types`, `products`, `product_categories`, `product_parts`, `product_reviews`, `product_accesses`, `courses`, `course_sections`, `course_lessons`, `videos`, `booklets`.
-- Commerce: `carts`, `cart_items`, `orders`, `order_items`, `payments`, `coupons`, `coupon_redemptions`.
-- Content: `posts`, `post_blocks`, `banners`, `settings`, `social_links`.
-- Engagement: `surveys`, `survey_responses`, `tickets`, `ticket_messages`.
-
-### Seeders
+Migrations in `database/migrations` create users/roles/permissions/OTP/sessions, media, catalog (`categories`, `category_types`, `products`, `product_parts`, `product_reviews`, `product_accesses`, `courses`, `course_sections`, `course_lessons`, `videos`, `booklets`), commerce (`carts`, `cart_items`, `orders`, `order_items`, `payments`, `coupons`, `coupon_redemptions`), content (`posts`, `post_blocks`, `banners`, `settings`, `social_links`), and engagement (`surveys`, `survey_responses`, `tickets`, `ticket_messages`).
 
 | Seeder | Purpose |
 | --- | --- |
-| `DatabaseSeeder` | Entry point. Chooses production vs. local seeding. |
-| `RoleSeeder` | Creates the `admin` role. |
-| `UserSeeder` | Creates demo admin and regular users (development). |
-| `CategoryTypeSeeder` | Seeds category types: `institution`, `video`, `note`, `ticket`, `post`. |
-| `CategorySeeder` | Seeds base categories. |
-| `CatalogSeeder` | Seeds sample notes, videos, courses, posts, tickets, and banners. |
-| `CsvImportSeeder` | Imports `database/customers.csv`, `database/products.csv`, and `database/orders.csv`. |
-| `ProductionDatabaseSeeder` | Purges all tables, then imports the production dataset. |
-| `ProductionCategorySeeder` | Creates institutions and subject categories for production data. |
-| `ProductionUserSeeder` | Creates the production admin and imported users. |
-| `ProductionProductSeeder` | Imports production products and related records. |
-| `ProductionOrderSeeder` | Imports production orders. |
-| `ProductionSeedData` / `ProductionSeedDataPayload` | Embedded production dataset used by the production seeders. |
+| `DatabaseSeeder` | Entry point; chooses production vs. local seeding. |
+| `RoleSeeder`, `UserSeeder` | Create the `admin` role and demo users. |
+| `CategoryTypeSeeder` | Seeds types: `institution`, `video`, `note`, `ticket`, `post`. |
+| `CategorySeeder`, `CatalogSeeder` | Seed base categories and sample catalog/content data. |
+| `CsvImportSeeder` | Imports `database/customers.csv`, `products.csv`, and `orders.csv`. |
+| `ProductionDatabaseSeeder` | Purges all tables, then runs the production seeders below. |
+| `ProductionCategorySeeder`, `ProductionUserSeeder`, `ProductionProductSeeder`, `ProductionOrderSeeder` | Build the production dataset (plus `ProductionSeedData*`). |
 
-Behavior of `php artisan db:seed`:
+`db:seed` runs `ProductionDatabaseSeeder` when `APP_ENV=production`; otherwise it runs `RoleSeeder`, `UserSeeder`, `CategoryTypeSeeder`, `CatalogSeeder`, and `CsvImportSeeder`. CSVs under `database/` contain Persian content; missing files are skipped.
 
-- **`APP_ENV=production`** → `ProductionDatabaseSeeder` (destructive purge + production data).
-- **Otherwise** → `RoleSeeder`, `UserSeeder`, `CategoryTypeSeeder`, `CatalogSeeder`, `CsvImportSeeder`.
+### Domain model
 
-Import CSVs are committed under `database/` and contain Persian content. `CsvImportSeeder` skips missing files and reports import counts/errors in the console.
+| Model(s) | Responsibility |
+| --- | --- |
+| `Product` | Sellable item (`note`, `video`, or `course`) with pricing, discounts, categories, institution, media, parts, reviews, and accesses. |
+| `Category` / `CategoryType` | Typed categories mapped through `category_type_id`. |
+| `Course` → `CourseSection` → `CourseLesson` | Structured course content; lessons can be free previews. |
+| `Video` / `Booklet` | Type-specific product details (video source, booklet files, previews). |
+| `Cart` / `CartItem` | Active per-user cart and line items. |
+| `Order` / `OrderItem` / `Payment` | Orders, purchased lines, and gateway or card-to-card payments. |
+| `Coupon` / `CouponRedemption` | Discount codes and per-user usage tracking. |
+| `ProductAccess` | Grants a user library access, optionally until an expiry date. |
+| `Post` / `PostBlock` | Blog posts with block-based content. |
+| `Banner`, `Setting`, `SocialLink` | Site content and runtime configuration. |
+| `Survey` / `SurveyResponse` | Surveys and submitted answers. |
+| `Ticket` / `TicketMessage` | Support conversations. |
+| `Media` | Uploaded files on public or protected disks. |
+| `User`, `Role`, `Permission`, `OtpCode` | Accounts, authorization, and OTP login. |
 
-### Important: category types
+### Category types (important)
 
-The `categories` table does not have a `type` column; categories reference `category_types` through `category_type_id`.
+`categories` has no `type` column; it references `category_types` via `category_type_id`.
 
-- In application code, `App\Models\Category` exposes a `type` accessor/setter plus a `CategoryBuilder` that maps `where('type', ...)` and `whereIn('type', [...])` to `category_type_id`.
-- The logical key `course` is normalized to `video`.
-- **Raw queries bypass the builder.** In `DB::table(...)`, raw SQL, `select('type')`, `orderBy('type')`, and validation rules, use `category_type_id` with `Category::typeId('...')` instead of `type`.
-
-Current type keys: `institution`, `video`, `note`, `ticket`, `post`.
-
----
-
-## Running the application
-
-Development:
-
-```bash
-php artisan serve
-npm run dev
-```
-
-Production-ish local run:
-
-```bash
-npm run build
-php artisan config:cache
-php artisan route:cache
-php artisan view:cache
-```
-
-If you change configuration, clear the caches:
-
-```bash
-php artisan optimize:clear
-```
+- `App\Models\Category` exposes a `type` accessor/setter, and its `CategoryBuilder` maps `where('type', ...)` / `whereIn('type', [...])` to `category_type_id`. The key `course` normalizes to `video`.
+- **Raw queries bypass the builder.** In `DB::table(...)`, raw SQL, `select('type')`, `orderBy('type')`, and validation rules, use `category_type_id` with `Category::typeId('...')`.
+- Type keys: `institution`, `video`, `note`, `ticket`, `post`.
 
 ---
 
-## Default accounts
-
-### Development seeders (`UserSeeder`)
+## Accounts and authentication
 
 | Role | Phone | Password |
 | --- | --- | --- |
-| Admin | `09377947853` | `12345678` |
-| Admin | `09211099564` | `12345678` |
-| Regular user | `09120000001` | `password` |
+| Admin (dev) | `09377947853` | `12345678` |
+| Admin (dev) | `09211099564` | `12345678` |
+| Regular user (dev) | `09120000001` | `password` |
+| Admin (production seeder) | `09100000000` | none — OTP only |
 
-### Production seeder (`ProductionUserSeeder`)
+Production customers are imported from `customers.csv`. Customer login is `/login`; admin login is `/admin/login`.
 
-| Role | Phone | Password |
-| --- | --- | --- |
-| Admin | `09100000000` | none — OTP login only |
-
-Regular production users are imported from `database/customers.csv`. Their credentials come from the CSV data.
-
-> Passwords are only usable where they were seeded. Accounts without a password must use OTP login, which requires the SMS.ir configuration.
-
-Login URLs:
-
-- Customer login: `/login`
-- Admin login: `/admin/login`
-
----
-
-## Authentication
-
-- **Regular users** authenticate through the `web` guard and are limited to the customer panel (`/panel`).
-- **Admins** authenticate through a separate `admin` guard and can access `/admin`. A user must have the `admin` or `super_admin` role.
-- Login supports either **phone + password** or **phone + OTP**.
-- Registration, login, password reset, and admin login can all use OTP codes.
-- OTP codes are stored in `otp_codes`, rate-limited, and consumed on successful verification.
-- `EnsureRegularUser`, `EnsureAdminPanelAccess`, and `AdminUserScope` middleware enforce access boundaries.
-- Admin sessions use a dedicated middleware stack (`admin.panel`, `admin.scope`, `admin.flash`).
-
-Password policy is validated server-side (minimum length and character rules).
+- Regular users use the `web` guard and are limited to `/panel`; admins use a separate `admin` guard and must have the `admin` or `super_admin` role.
+- Login supports phone + password or phone + OTP. Registration, login, password reset, and admin login can all use OTP.
+- OTP codes are stored in `otp_codes`, rate-limited, and consumed on success. They require the SMTP/SMS.ir settings above.
+- Access is enforced by `EnsureRegularUser`, `EnsureAdminPanelAccess`, and `AdminUserScope`; admin routes also use `admin.panel`, `admin.scope`, and `admin.flash`.
 
 ---
 
 ## Commerce and payments
 
-### Cart and checkout
+1. Add products to the cart (`/cart`) and open `/checkout` (authentication required).
+2. Optionally apply a coupon, then choose a payment method:
+   - **Zarinpal** — creates a `Payment` and redirects to the gateway; the callback verifies it and finalizes the order.
+   - **Card-to-card** — shows configured card numbers, accepts a receipt, and creates a `pending_review` order for admin approval.
+3. On success, `ProductAccess` records grant library access for `commerce.access_expiration_days` (or indefinitely when unset).
+4. Order lifecycle: `pending` → `pending_review` (card-to-card) or `initiated` (gateway) → `paid` / `failed` → `checked_out`, `rejected`, or `cancelled`.
 
-1. Add products to the cart (`/cart`).
-2. Open checkout (`/checkout`) — requires authentication.
-3. Optionally apply a coupon.
-4. Choose a payment method:
-   - **Online (Zarinpal)** — creates a `Payment` record and redirects to the gateway; the callback verifies the payment and finalizes the order.
-   - **Card-to-card** — shows configured card numbers, accepts a receipt upload, and creates an order in `pending_review` for admin approval.
-5. On successful payment, `ProductAccess` records are created for the purchased products, granting library access for the configured number of days (or indefinitely when unset).
+Payments are implemented in `app/Services/Payment` (`PaymentGatewayInterface`, `ZarinpalGateway`, `MockPaymentGateway`). Coupons support usage limits, per-user redemption tracking, and expiration; admin discounts apply to products or entire categories; prices support IRR/IRT via `App\Support\Currency`.
 
-### Payment gateway abstraction
+### Typical flows
 
-`app/Services/Payment` contains:
+**Customer purchase:** browse a catalog → open a product → register or log in (password or OTP) → add to cart → checkout → apply a coupon → pay online or upload a card-to-card receipt → order becomes `paid` (or `pending_review`) → product appears in the panel library → stream content or open a support ticket.
 
-- `PaymentGatewayInterface` — contract for request/verify operations.
-- `ZarinpalGateway` — Zarinpal SDK implementation with sandbox/production switching.
-- `MockPaymentGateway` — local-only fake gateway.
-
-Bindings are configured in `AppServiceProvider`. Fake gateway routes (`/fake-gateway`) exist for development flows.
-
-### Coupons and discounts
-
-- Coupons support usage limits, per-user redemption tracking, and expiration.
-- Admin discounts can be applied to individual products or entire categories.
-- Prices support `IRR` and `IRT` with conversion through `App\Support\Currency`.
-
-### Order statuses
-
-`pending` → `pending_review` (card-to-card) or `initiated` (gateway) → `paid` / `failed` → `checked_out`, `rejected`, or `cancelled`.
+**Content admin:** create a product (`note`, `video`, or `course`) → assign categories and institution → set price/discount and upload media → publish → moderate reviews, process orders and payments, and manage users or tickets. Access can also be granted manually from the user detail page.
 
 ---
 
-## Media and protected streaming
+## Media, theming, and permissions
 
-- **Public media** (covers, thumbnails, images) use the `public` disk and are linked with `php artisan storage:link`.
-- **Protected media** (full videos, preview videos, booklets) use the `videos` disk, which can be FTP/SFTP or local.
-- Streaming endpoints check authentication and product access before serving content:
-  - `/panel/library/{product}/stream`
-  - `/panel/library/{product}/booklet/stream`
-  - `/panel/library/{product}/parts/{part}/stream`
-  - `/panel/library/{product}/lessons/{lesson}/stream`
-  - `/products/{slug}/preview` and `/courses/{slug}/lessons/{lesson}/preview` for public previews.
-- The admin media library supports uploads, WYSIWYG uploads, and streamed previews.
-- Video sources can be uploaded files or external URLs (`video_url`); `App\Support\VideoEmbedHelper` normalizes embed URLs.
+- **Media:** public covers/thumbnails use the `public` disk (`storage:link` required); full videos, previews, and booklets use the `videos` disk (FTP/SFTP or local). Videos may be uploads or external `video_url` values normalized by `App\Support\VideoEmbedHelper`.
+- **Streaming:** protected endpoints are `/panel/library/{product}/stream`, `/panel/library/{product}/booklet/stream`, `/panel/library/{product}/parts/{part}/stream`, and `/panel/library/{product}/lessons/{lesson}/stream`; public previews use `/products/{slug}/preview` and the course lesson preview route.
+- **Themes:** `config/theme.php` offers `default`, `light`, `midnight`, `sand`, `graphite`, and `wood`. The active theme is stored as `theme.active` in `settings`, resolved by `App\Theme\ThemeManager` (60s cache), applied via `data-theme`, and changeable in **Admin → Settings**. The design system lives in `resources/css/ds/`.
+- **Permissions:** admin routes use `admin.permission:<key>`. Roles and permissions live in `roles`, `permissions`, `role_permissions`, and `user_roles`; manage them in **Admin → Roles/Permissions**. Keys: `admin.banners`, `admin.booklets`, `admin.categories`, `admin.coupons`, `admin.courses`, `admin.discounts`, `admin.media`, `admin.orders`, `admin.payments`, `admin.permissions`, `admin.posts`, `admin.products`, `admin.reviews`, `admin.roles`, `admin.settings`, `admin.social_links`, `admin.surveys`, `admin.tickets`, `admin.users`, `admin.videos`.
 
 ---
 
-## Theming
-
-Themes are configured in `config/theme.php`:
-
-- Available themes: `default`, `light`, `midnight`, `sand`, `graphite`, `wood`.
-- The active theme is stored in the `settings` table under the `theme.active` key.
-- `App\Theme\ThemeManager` resolves the active theme, falls back to `THEME_DEFAULT`, and caches the result for 60 seconds.
-- The theme is applied as `data-theme="..."` on the `<html>` element and can be changed from **Admin → Settings**.
-
-The CSS design system lives in `resources/css/ds/` (reset, base, theme, components, utilities).
-
----
-
-## Authorization and admin permissions
-
-Admin permissions are checked with the `admin.permission:<key>` middleware. Roles and permissions are stored in `roles`, `permissions`, `role_permissions`, and `user_roles`.
-
-Permission keys:
-
-```text
-admin.banners        admin.booklets       admin.categories     admin.coupons
-admin.courses        admin.discounts      admin.media          admin.orders
-admin.payments       admin.permissions    admin.posts          admin.products
-admin.reviews        admin.roles          admin.settings       admin.social_links
-admin.surveys        admin.tickets        admin.users          admin.videos
-```
-
-Use **Admin → Roles** and **Admin → Permissions** to assign them. `php artisan` can also bootstrap permissions through the admin permission controller (`permissions/bootstrap`).
-
-Additional admin middleware:
-
-- `admin.panel` — requires the `admin` or `super_admin` role.
-- `admin.scope` — applies the selected user scope for scoped admin views.
-- `admin.flash` — flashes admin form status messages.
-- `admin.users` — guards user access management.
-
----
-
-## Application structure
+## Project structure
 
 ```text
 app/
-├── Console/                 # Artisan kernel (no custom commands yet)
-├── Http/
-│   ├── Controllers/
-│   │   ├── Admin/           # Admin panel controllers
-│   │   ├── Auth/            # Login, registration, OTP
-│   │   ├── Blog/            # Public blog
-│   │   ├── Catalog/         # Products, booklets, videos, courses
-│   │   ├── Commerce/        # Cart, checkout, fake gateway
-│   │   ├── Page/            # About, contact
-│   │   └── Panel/           # Customer panel
-│   └── Middleware/          # Auth, admin access, scope, session cookie
-├── Models/                  # Eloquent models
-├── Providers/               # Service, auth, route, theme providers
-├── Services/Payment/        # Payment gateway implementations
-├── Support/                 # Currency and video embed helpers
-└── Theme/                   # ThemeManager
-
-config/                      # Laravel and app-specific config (theme.php)
-database/
-├── migrations/
-├── seeders/
-├── customers.csv            # Import source
-├── products.csv             # Import source
-└── orders.csv               # Import source
-
+├── Http/Controllers/     # Admin, Auth, Blog, Catalog, Commerce, Page, Panel
+├── Http/Middleware/      # Auth, admin access, scoping, session cookie
+├── Models/               # Eloquent models
+├── Providers/            # Service, auth, route, theme providers
+├── Services/Payment/     # Gateway implementations
+├── Support/              # Currency and video embed helpers
+└── Theme/                # ThemeManager
+config/                   # Laravel config + theme.php
+database/                 # migrations, seeders, customers/products/orders CSV
 resources/
-├── css/                     # app, admin, spa, and design-system styles
-├── js/                      # app.js, spa.js, bootstrap.js
+├── css/                  # app, admin, spa, design-system styles
+├── js/                   # app.js, spa.js, bootstrap.js
 └── views/
-    ├── admin/               # Admin views
-    ├── auth/                # Login, register, password reset
-    ├── blog/                # Blog views
-    ├── catalog/             # Public catalog views
-    ├── commerce/            # Cart and checkout views
-    ├── layouts/             # app, spa, admin, admin-auth layouts
-    ├── pages/               # About and contact
-    ├── panel/               # Customer panel views
-    └── partials/            # Header and footer
-
-routes/web.php               # All web routes
-tests/                       # Feature and unit tests
+    ├── admin/            # panel modules
+    ├── auth/             # login, register, password reset
+    ├── blog/             # post index and detail
+    ├── catalog/          # products, booklets, videos, courses
+    ├── commerce/         # cart, checkout, payment screens
+    ├── layouts/          # app, spa, admin layouts
+    ├── pages/            # about, contact
+    └── panel/            # customer library, orders, tickets
+routes/web.php            # All web routes
+tests/                    # Feature and unit tests
 ```
 
 ---
 
-## Route overview
+## Routes
 
-### Public
+**Public:** `/` (home), `/about`, `/contact` (GET/POST), `/products` (filters, search, pagination), `/products/{slug}` and `/preview`, `POST /products/{slug}/reviews`, `/notes`, `/booklets`, `/videos`, `/courses/{slug}` and `/courses/{slug}/lessons/{lesson}/preview`, `/blog` and `/blog/{slug}`, `POST /surveys/{survey}/responses`, `/media/{media}/stream`. `/products/all` and `/courses` both 301-redirect to `/products`.
 
-| Method | URI | Name | Description |
-| --- | --- | --- | --- |
-| GET/HEAD | `/` | `home` | Home page |
-| GET | `/about` | `about` | About page |
-| GET/POST | `/contact` | `contact`, `contact.submit` | Contact page and form |
-| GET | `/products` | `products.index` | Product catalog with filters |
-| GET | `/products/all` | — | 301 redirect to `/products` |
-| GET | `/products/{slug}` | `products.show` | Product detail |
-| GET | `/products/{slug}/preview` | `products.preview` | Preview stream |
-| POST | `/products/{slug}/reviews` | `products.reviews.store` | Submit a review (auth) |
-| GET | `/notes` | `notes.index` | Notes catalog |
-| GET | `/booklets` | `booklets.index` | Booklets catalog |
-| GET | `/videos` | `videos.index` | Videos catalog |
-| GET | `/courses` | `courses.index` | 301 redirect to `/products` |
-| GET | `/courses/{slug}` | `courses.show` | Course detail |
-| GET | `/courses/{slug}/lessons/{lesson}/preview` | `courses.lessons.preview` | Free lesson preview |
-| GET | `/blog` | `blog.index` | Blog index |
-| GET | `/blog/{slug}` | `blog.show` | Blog post |
-| POST | `/surveys/{survey}/responses` | `surveys.responses.store` | Submit a survey |
-| GET | `/media/{media}/stream` | `media.stream` | Stream public media |
-| GET | `/fake-gateway` | `fake-gateway.show` | Development gateway |
-| POST | `/fake-gateway` | `fake-gateway.process` | Development gateway callback |
+**Auth:** `/login`, `/register`, `/forgot-password`, `POST /otp/send`, `POST /logout`, and `/admin/login`.
 
-### Authentication
+**Customer panel** (`auth` + `regular.user`): `/panel` → library, `/panel/profile`, `PUT /panel/profile/password`, `/panel/library` and its product/video/booklet/part/lesson stream endpoints, `/panel/orders`, and `/panel/tickets` (plus `POST /panel/tickets/{ticket}/close`).
 
-| Method | URI | Description |
-| --- | --- | --- |
-| GET/POST | `/login` | Customer login |
-| POST | `/otp/send` | Send an OTP |
-| GET/POST | `/register` | Registration |
-| GET/POST | `/forgot-password` | Password reset |
-| POST | `/logout` | Logout |
-| GET/POST | `/admin/login` | Admin login |
+**Commerce:** `/cart` and `/cart/items`, plus `/checkout` with `/coupon`, `/pay`, `/card-to-card`, and `/checkout/zarinpal/{payment}/callback`.
 
-### Customer panel (`auth` + `regular.user`)
-
-| Method | URI | Description |
-| --- | --- | --- |
-| GET | `/panel` | Redirects to the library |
-| GET | `/panel/profile` | Profile |
-| PUT | `/panel/profile/password` | Change password |
-| GET | `/panel/library` | Purchased products |
-| GET | `/panel/library/{product}` | Product viewer |
-| GET | `/panel/library/{product}/stream` | Full video stream |
-| GET | `/panel/library/{product}/booklet/stream` | Booklet stream |
-| GET | `/panel/library/{product}/parts/{part}/stream` | Product part stream |
-| GET | `/panel/library/{product}/lessons/{lesson}/stream` | Course lesson stream |
-| GET | `/panel/orders`, `/panel/orders/{order}` | Order history |
-| Resource | `/panel/tickets` | Support tickets |
-| POST | `/panel/tickets/{ticket}/close` | Close a ticket |
-
-### Commerce
-
-| Method | URI | Description |
-| --- | --- | --- |
-| GET | `/cart` | Cart |
-| POST | `/cart/items` | Add item |
-| PUT/DELETE | `/cart/items/{item}` | Update/remove item |
-| GET | `/checkout` | Checkout (auth) |
-| POST | `/checkout/coupon` | Apply coupon |
-| POST | `/checkout/pay` | Start gateway payment |
-| GET/POST | `/checkout/card-to-card` | Card-to-card payment |
-| GET | `/checkout/zarinpal/{payment}/callback` | Gateway callback |
-
-### Admin (`auth:admin` + admin middleware)
-
-All admin routes are prefixed with `/admin` and named `admin.*`:
-
-- Dashboard: `/admin`
-- Resources: `users`, `categories`, `products`, `courses`, `orders`, `payments`, `coupons`, `booklets`, `videos`, `posts`, `banners`, `reviews`, `social-links`, `surveys`, `tickets`, `media`, `roles`, `permissions`
-- Settings: `GET/PUT /admin/settings`
-- Discounts: `GET/POST /admin/discounts/category`, `POST /admin/discounts/products`
-- Extra actions: user product accesses, card-to-card approve/reject/receipt, review approve/reject, survey results, permission bootstrap, media WYSIWYG upload.
+**Admin** (`auth:admin` + admin middleware): `/admin` dashboard; resources for `users`, `categories`, `products`, `courses`, `orders`, `payments`, `coupons`, `booklets`, `videos`, `posts`, `banners`, `reviews`, `social-links`, `surveys`, `tickets`, `media`, `roles`, and `permissions`; `GET/PUT /admin/settings`; category/product discount actions; and extra actions for user accesses, card-to-card approve/reject/receipt, review approve/reject, survey results, permission bootstrap, and media WYSIWYG upload.
 
 ---
 
 ## Testing
 
-The test suite uses PHPUnit 10 with an in-memory SQLite database (see `phpunit.xml`).
-
 ```bash
-php artisan test
-```
-
-Or directly:
-
-```bash
-vendor/bin/phpunit
-```
-
-Run a subset:
-
-```bash
+php artisan test                 # or: vendor/bin/phpunit
 php artisan test --filter=CartTest
-php artisan test tests/Feature/CheckoutFlowTest.php
+vendor/bin/pint                  # code style
 ```
 
-Code style:
-
-```bash
-vendor/bin/pint
-```
-
-The suite covers authentication and OTP, access control, cart/checkout, coupons and discounts, product categories and filters, panel library/orders/tickets, admin CRUD smoke tests, uploads, surveys, content caching, seeders, and date parsing.
-
-> Some environment-specific tests (for example video/booklet upload tests) may depend on local storage configuration and available PHP extensions.
+Tests use PHPUnit 10 with in-memory SQLite (`phpunit.xml`) and cover auth/OTP, access control, cart/checkout, coupons and discounts, catalog filters, panel library/orders/tickets, admin CRUD, uploads, surveys, caching, seeders, and date parsing. Some upload tests depend on local storage configuration and PHP extensions.
 
 ---
 
 ## Deployment notes
 
-1. Set `APP_ENV=production` and `APP_DEBUG=false`.
-2. Use a strong `APP_KEY` (`php artisan key:generate`).
-3. Point the web server **DocumentRoot** at the `public` directory.
-4. Configure a real database and run `php artisan migrate --force`.
-5. **Do not run `db:seed` casually in production** — it purges the database.
-6. Run `php artisan storage:link` and verify permissions on `storage/` and `bootstrap/cache/`.
-7. Build assets with `npm ci && npm run build`.
-8. Update `vite.config.js` `base` and `ASSET_URL` if the app is not served from `/chenar_academy/public/build/`.
-9. Configure `SMS_IR_*` for OTP login and `ZARINPAL_MERCHANT_ID` for payments.
-10. Configure the `videos` disk (FTP/SFTP or local) for protected content.
-11. Cache configuration and routes:
-
-```bash
-php artisan config:cache
-php artisan route:cache
-php artisan view:cache
-```
-
-12. Schedule regular database and media backups.
-13. Remove or protect development-only endpoints such as `/fake-gateway` and `/debug-vite` before going live.
-14. Serve over HTTPS so sessions and payment callbacks are secure.
+1. Set `APP_ENV=production` and `APP_DEBUG=false`; generate a strong `APP_KEY`.
+2. Point the web server `DocumentRoot` at `public/` and serve over HTTPS.
+3. Run `php artisan migrate --force`; **do not** seed production casually (it purges data).
+4. Run `php artisan storage:link`, then check `storage/` and `bootstrap/cache/` permissions.
+5. Build assets with `npm ci && npm run build`; update the Vite `base` and `ASSET_URL` for the target path.
+6. Configure `SMS_IR_*` for OTP, `ZARINPAL_MERCHANT_ID` for payments, and the `videos` disk for protected content.
+7. Cache config, routes, and views: `php artisan config:cache && php artisan route:cache && php artisan view:cache`.
+8. Remove or protect development-only endpoints such as `/fake-gateway` and `/debug-vite`.
+9. Schedule regular database and media backups.
 
 ---
 
 ## Troubleshooting
 
-| Symptom | Likely cause / fix |
+| Symptom | Fix |
 | --- | --- |
-| `SQLSTATE[HY000] [1049] Unknown database` | Create the database and check `DB_DATABASE`. |
-| Session errors on every request | Run migrations (`sessions` table) or set `SESSION_DRIVER=file` temporarily. |
-| Assets return 404 | Run `npm run build`; check `ASSET_URL`, `public/build/manifest.json`, and the Vite `base` path. |
-| CSS/JS changes not visible | Run `npm run dev` or rebuild; clear view/config caches. |
-| OTP never arrives | Configure `SMS_IR_URL`, `SMS_IR_API_KEY`, and `SMS_IR_TEMPLATE_ID`; check `storage/logs/laravel.log`. |
+| `Unknown database` | Create the database and check `DB_DATABASE`. |
+| Session errors | Run migrations (`sessions` table) or set `SESSION_DRIVER=file` temporarily. |
+| Assets 404 / stale CSS | Run `npm run build` (or `npm run dev`); check `ASSET_URL`, `public/build/manifest.json`, and the Vite `base`. |
+| OTP never arrives | Set the `SMS_IR_*` variables and check `storage/logs/laravel.log`. |
 | Admin login rejected | The account needs the `admin` or `super_admin` role. |
-| Catalog pages are empty | Run `php artisan db:seed` (at least `CategoryTypeSeeder` and catalog seeders). |
-| `ofType` / category type errors after custom queries | Use `where('type', ...)` on `Category` queries, or `category_type_id` in raw queries. |
-| Protected video returns 404 | Verify the `videos` disk configuration and that the media file exists. |
-| Payment stays pending in local development | Local environment uses `MockPaymentGateway`; complete the mock flow. |
-| Images missing after upload | Run `php artisan storage:link` and check `storage/app/public` permissions. |
+| Empty catalog | Run `php artisan db:seed` (at least `CategoryTypeSeeder` and catalog seeders). |
+| Category type errors | Use `where('type', ...)` on `Category` queries, or `category_type_id` in raw queries. |
+| Protected video 404 | Check the `videos` disk configuration and that the file exists. |
 
 Logs are written to `storage/logs/laravel.log`.
 
@@ -707,4 +334,4 @@ Logs are written to `storage/logs/laravel.log`.
 
 ## License
 
-This project is based on Laravel, which is open-source software licensed under the [MIT license](https://opensource.org/licenses/MIT). Add a project-specific license here if one applies.
+Built on Laravel, open-source under the [MIT license](https://opensource.org/licenses/MIT). Add a project-specific license if applicable.
