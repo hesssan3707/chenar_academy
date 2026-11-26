@@ -586,8 +586,9 @@ async function handleCartSubmit(e) {
     const formData = new FormData(form);
     const token = document.querySelector('meta[name="csrf-token"]').content;
 
+    let response;
     try {
-        const response = await fetch(url, {
+        response = await fetch(url, {
             method: 'POST',
             headers: {
                 'X-CSRF-TOKEN': token,
@@ -615,7 +616,7 @@ async function handleContactSubmit(e) {
     const form = e.currentTarget;
     const url = form.action;
     const formData = new FormData(form);
-    const token = document.querySelector('meta[name="csrf-token"]').content;
+    const token = document.querySelector('meta[name="csrf-token"]')?.content || '';
     const submitBtn = form.querySelector('button[type="submit"]');
     const originalText = submitBtn.textContent;
 
@@ -623,27 +624,55 @@ async function handleContactSubmit(e) {
     submitBtn.textContent = 'در حال ارسال...';
 
     try {
-        const response = await fetch(url, {
-            method: 'POST',
-            headers: {
-                'X-CSRF-TOKEN': token,
-                'Accept': 'application/json',
-                'X-Requested-With': 'XMLHttpRequest'
-            },
-            body: formData
-        });
+        let response;
+        try {
+            response = await fetch(url, {
+                method: 'POST',
+                headers: {
+                    'X-CSRF-TOKEN': token,
+                    'Accept': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest'
+                },
+                body: formData
+            });
+        } catch (error) {
+            console.error('Contact request failed before a response was received:', error);
+            if (window.showToast) {
+                window.showToast({
+                    type: 'danger',
+                    title: 'خطا',
+                    message: 'ارتباط با سرور برقرار نشد. لطفاً اتصال خود را بررسی و دوباره تلاش کنید.',
+                });
+            }
+            return;
+        }
 
-        const data = await response.json();
-        if (response.ok) {
-            if (window.showToast) window.showToast({ type: 'success', title: 'موفق', message: data.message || 'پیام شما با موفقیت ارسال شد.' });
+        let data;
+        try {
+            data = await response.json();
+        } catch (error) {
+            console.error('Contact response was not valid JSON:', error);
+            if (window.showToast) {
+                window.showToast({
+                    type: 'danger',
+                    title: 'خطا',
+                    message: `پاسخ سرور قابل پردازش نیست (کد ${response.status}).`,
+                });
+            }
+            return;
+        }
+
+        if (response.ok && data?.ok === true) {
+            if (window.showToast) window.showToast({ type: 'success', title: 'موفق', message: data.message });
             form.reset();
+            form.querySelector('[data-contact-category]')?.dispatchEvent(new Event('change'));
         } else {
-            const errorMsg = data.message || 'خطا در ارسال پیام';
+            const firstValidationError = data?.errors
+                ? Object.values(data.errors).flat().find((message) => typeof message === 'string')
+                : null;
+            const errorMsg = firstValidationError || data?.message || `ارسال پیام با خطای سرور مواجه شد (کد ${response.status}).`;
             if (window.showToast) window.showToast({ type: 'danger', title: 'خطا', message: errorMsg });
         }
-    } catch (error) {
-        console.error('Contact Submit Error:', error);
-        if (window.showToast) window.showToast({ type: 'danger', title: 'خطا', message: 'خطا در برقراری ارتباط با سرور' });
     } finally {
         submitBtn.disabled = false;
         submitBtn.textContent = originalText;

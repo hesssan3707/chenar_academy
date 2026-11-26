@@ -24,15 +24,13 @@
 
             @if ($isPicker)
                 <div class="panel" style="margin-bottom: 18px;">
-                    <form method="post" action="{{ route('admin.media.store') }}" enctype="multipart/form-data" data-picker-upload-form class="cluster" style="gap: 12px; align-items: flex-end; flex-wrap: wrap;">
-                        @csrf
-                        <input type="hidden" name="disk" value="public">
+                    <div data-picker-upload-form data-upload-url="{{ route('admin.media.store') }}" class="cluster" style="gap: 12px; align-items: flex-end; flex-wrap: wrap;">
                         <label class="field" style="flex: 1 1 240px; margin: 0;">
                             <span class="field__label">آپلود تصویر جدید</span>
-                            <input type="file" name="file" accept="image/*" required>
+                            <input type="file" name="file" accept="image/*" data-picker-upload-file>
                         </label>
-                        <button class="btn btn--primary" type="submit" data-picker-upload-submit>آپلود</button>
-                    </form>
+                        <button class="btn btn--primary" type="button" data-picker-upload-submit>آپلود</button>
+                    </div>
                 </div>
             @endif
 
@@ -59,6 +57,7 @@
                                 @if ($isPicker)
                                     data-picker-media-id="{{ $media->id }}"
                                     data-picker-field="{{ $pickerField }}"
+                                    data-picker-stream-url="{{ $url ?? '' }}"
                                     data-picker-is-image="{{ $isImage ? '1' : '0' }}"
                                     data-picker-is-public="{{ $isPublic ? '1' : '0' }}"
                                 @endif
@@ -98,7 +97,8 @@
                                     @if ($isImage && $isPublic)
                                         <button class="btn btn--primary btn--sm" type="button"
                                             data-picker-select="{{ $media->id }}"
-                                            data-picker-field="{{ $pickerField }}">انتخاب</button>
+                                            data-picker-field="{{ $pickerField }}"
+                                            data-picker-stream-url="{{ $url ?? '' }}">انتخاب</button>
                                     @else
                                         <span class="badge">{{ $isImage ? 'فقط public' : 'فقط تصویر' }}</span>
                                     @endif
@@ -147,13 +147,14 @@
                 }
             };
 
-            const sendPick = (mediaId, field) => {
+            const sendPick = (mediaId, field, streamUrl) => {
                 if (!mediaId || !field) return;
                 try {
                     window.parent.postMessage({
                         type: 'admin-media-picked',
                         mediaId: String(mediaId),
                         field: String(field),
+                        streamUrl: streamUrl ? String(streamUrl) : '',
                     }, window.location.origin);
                 } catch (e) {}
             };
@@ -173,7 +174,11 @@
 
                 const selectBtn = target.closest('[data-picker-select]');
                 if (selectBtn) {
-                    sendPick(selectBtn.getAttribute('data-picker-select'), selectBtn.getAttribute('data-picker-field'));
+                    sendPick(
+                        selectBtn.getAttribute('data-picker-select'),
+                        selectBtn.getAttribute('data-picker-field'),
+                        selectBtn.getAttribute('data-picker-stream-url') || ''
+                    );
                     return;
                 }
 
@@ -183,7 +188,11 @@
                     const isImage = thumbLink.getAttribute('data-picker-is-image') === '1';
                     const isPublic = thumbLink.getAttribute('data-picker-is-public') === '1';
                     if (!isImage || !isPublic) return;
-                    sendPick(thumbLink.getAttribute('data-picker-media-id'), thumbLink.getAttribute('data-picker-field'));
+                    sendPick(
+                        thumbLink.getAttribute('data-picker-media-id'),
+                        thumbLink.getAttribute('data-picker-field'),
+                        thumbLink.getAttribute('data-picker-stream-url') || ''
+                    );
                     return;
                 }
 
@@ -195,8 +204,9 @@
 
                     confirmAction('آیا از حذف این رسانه و فایل آن مطمئن هستید؟ این عملیات قابل بازگشت نیست.', async () => {
                         deleteBtn.setAttribute('disabled', 'disabled');
+                        let response;
                         try {
-                            const response = await fetch(url, {
+                            response = await fetch(url, {
                                 method: 'DELETE',
                                 headers: {
                                     'Accept': 'application/json',
@@ -204,18 +214,37 @@
                                     'X-Requested-With': 'XMLHttpRequest',
                                 },
                             });
-                            const data = await response.json().catch(() => ({}));
-                            if (!response.ok) {
-                                notify('danger', data.message || 'حذف رسانه با خطا مواجه شد.');
-                                deleteBtn.removeAttribute('disabled');
-                                return;
-                            }
+                        } catch (error) {
+                            console.error('Media deletion request failed:', error);
+                            notify('danger', 'ارتباط با سرور برقرار نشد؛ رسانه حذف نشد.');
+                            deleteBtn.removeAttribute('disabled');
+                            return;
+                        }
+
+                        let data;
+                        try {
+                            data = await response.json();
+                        } catch (error) {
+                            console.error('Media deletion response was not valid JSON:', error);
+                            notify('danger', `پاسخ سرور قابل پردازش نیست (کد ${response.status}).`);
+                            deleteBtn.removeAttribute('disabled');
+                            return;
+                        }
+
+                        if (!response.ok || data.deleted !== true) {
+                            const firstError = data.errors ? Object.values(data.errors).flat().find((message) => typeof message === 'string') : null;
+                            notify('danger', firstError || data.message || `حذف رسانه با خطای سرور مواجه شد (کد ${response.status}).`);
+                            deleteBtn.removeAttribute('disabled');
+                            return;
+                        }
+
+                        try {
                             item.remove();
                             syncEmptyState();
                             notify('success', data.message || 'رسانه با موفقیت حذف شد.');
-                        } catch (err) {
-                            notify('danger', 'خطا در ارتباط با سرور.');
-                            deleteBtn.removeAttribute('disabled');
+                        } catch (error) {
+                            console.error('Media was deleted but the list could not be updated:', error);
+                            notify('warning', 'رسانه حذف شد، اما فهرست به‌روزرسانی نشد. صفحه را بازخوانی کنید.');
                         }
                     });
                 }
@@ -233,9 +262,10 @@
 
                     if (submitBtn) submitBtn.setAttribute('disabled', 'disabled');
 
+                    let response;
                     try {
                         const formData = new FormData(uploadForm);
-                        const response = await fetch(uploadForm.action, {
+                        response = await fetch(uploadForm.action, {
                             method: 'POST',
                             body: formData,
                             headers: {
@@ -244,13 +274,31 @@
                                 'X-Requested-With': 'XMLHttpRequest',
                             },
                         });
-                        const data = await response.json().catch(() => ({}));
-                        if (!response.ok || !data.media) {
-                            const firstError = data.errors ? Object.values(data.errors).flat()[0] : null;
-                            notify('danger', firstError || data.message || 'آپلود رسانه با خطا مواجه شد.');
-                            return;
-                        }
+                    } catch (error) {
+                        console.error('Media upload request failed:', error);
+                        notify('danger', 'ارتباط با سرور برقرار نشد؛ رسانه آپلود نشد.');
+                        if (submitBtn) submitBtn.removeAttribute('disabled');
+                        return;
+                    }
 
+                    let data;
+                    try {
+                        data = await response.json();
+                    } catch (error) {
+                        console.error('Media upload response was not valid JSON:', error);
+                        notify('danger', `پاسخ سرور قابل پردازش نیست (کد ${response.status}).`);
+                        if (submitBtn) submitBtn.removeAttribute('disabled');
+                        return;
+                    }
+
+                    const firstError = data?.errors ? Object.values(data.errors).flat().find((message) => typeof message === 'string') : null;
+                    if (!response.ok || !data?.media) {
+                        notify('danger', firstError || data?.message || `آپلود رسانه با خطای سرور مواجه شد (کد ${response.status}).`);
+                        if (submitBtn) submitBtn.removeAttribute('disabled');
+                        return;
+                    }
+
+                    try {
                         const m = data.media;
                         if (grid) {
                             const card = document.createElement('div');
@@ -328,8 +376,9 @@
 
                         uploadForm.reset();
                         notify('success', data.message || 'رسانه با موفقیت آپلود شد.');
-                    } catch (err) {
-                        notify('danger', 'خطا در ارتباط با سرور.');
+                    } catch (error) {
+                        console.error('Media was uploaded but the list could not be updated:', error);
+                        notify('warning', 'رسانه با موفقیت آپلود شد، اما فهرست به‌روزرسانی نشد. صفحه را بازخوانی کنید.');
                     } finally {
                         if (submitBtn) submitBtn.removeAttribute('disabled');
                     }

@@ -38,7 +38,13 @@
                             @php($links = ($socialLinks ?? collect()))
                             @foreach ($links as $link)
                                 @php($platform = strtolower((string) ($link->platform ?? '')))
-                                <a href="{{ $link->url }}" class="spa-social-icon" title="{{ $link->title ?: ucfirst($platform) }}" target="_blank" rel="noreferrer">
+                                @php($platformTitle = match ($platform) {
+                                    'instagram' => 'اینستاگرام',
+                                    'telegram' => 'تلگرام',
+                                    'youtube' => 'یوتیوب',
+                                    default => 'شبکه اجتماعی',
+                                })
+                                <a href="{{ $link->url }}" class="spa-social-icon" title="{{ $link->title ?: $platformTitle }}" target="_blank" rel="noreferrer">
                                     @if ($platform === 'telegram')
                                         <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
                                     @elseif ($platform === 'instagram')
@@ -57,17 +63,37 @@
                 <div class="panel" style="padding: 22px;">
                     <form method="post" action="{{ route('contact.submit') }}" class="grid spa-grid--2" style="gap: 18px;">
                         @csrf
-                        <label class="field">
-                            <span class="field__label">نام و نام خانوادگی</span>
-                            <input name="name" type="text" placeholder="مثلا: علی علوی" required>
+                        <label class="field spa-grid-span-all">
+                            <span class="field__label">نوع پیام</span>
+                            <select name="category" data-contact-category>
+                                <option value="collaboration" @selected(old('category', 'collaboration') === 'collaboration')>درخواست همکاری</option>
+                                <option value="issue" @selected(old('category') === 'issue')>گزارش مشکل</option>
+                                <option value="general" @selected(old('category') === 'general')>پرسش یا پیام عمومی</option>
+                            </select>
+                            @error('category')
+                                <div class="field__error">{{ $message }}</div>
+                            @enderror
                         </label>
                         <label class="field">
-                            <span class="field__label">شماره تماس یا ایمیل</span>
-                            <input name="contact" type="text" placeholder="0912... یا email@example.com" required>
+                            <span class="field__label">نام و نام خانوادگی</span>
+                            <input name="name" type="text" placeholder="مثلا: علی علوی" value="{{ old('name') }}" required>
+                            @error('name')
+                                <div class="field__error">{{ $message }}</div>
+                            @enderror
+                        </label>
+                        <label class="field">
+                            <span class="field__label" data-contact-label>شماره تماس یا ایمیل</span>
+                            <input name="contact" type="text" placeholder="شماره تماس یا نشانی ایمیل شما" value="{{ old('contact') }}" data-contact-value required>
+                            @error('contact')
+                                <div class="field__error">{{ $message }}</div>
+                            @enderror
                         </label>
                         <label class="field spa-grid-span-all">
                             <span class="field__label">پیام شما</span>
-                            <textarea name="message" rows="4" placeholder="متن پیام خود را اینجا بنویسید..." required></textarea>
+                            <textarea name="message" rows="4" placeholder="{{ old('category', 'collaboration') === 'collaboration' ? 'به نظر شما چگونه می‌توانیم همکاری کنیم؟ تیم ما پیشنهاد شما را بررسی می‌کند و پس از آن با شما تماس می‌گیرد.' : 'متن پیام خود را اینجا بنویسید...' }}" data-contact-message data-collaboration-placeholder="به نظر شما چگونه می‌توانیم همکاری کنیم؟ تیم ما پیشنهاد شما را بررسی می‌کند و پس از آن با شما تماس می‌گیرد." data-default-placeholder="متن پیام خود را اینجا بنویسید..." required>{{ old('message') }}</textarea>
+                            @error('message')
+                                <div class="field__error">{{ $message }}</div>
+                            @enderror
                         </label>
                         <div class="spa-grid-span-all" style="display: flex; justify-content: center;">
                             <button type="submit" class="btn btn--primary">ارسال پیام</button>

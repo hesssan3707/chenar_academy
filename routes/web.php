@@ -5,6 +5,7 @@ use App\Http\Controllers\Admin\BookletController as AdminBookletController;
 use App\Http\Controllers\Admin\CategoryController as AdminCategoryController;
 use App\Http\Controllers\Admin\CouponController as AdminCouponController;
 use App\Http\Controllers\Admin\CourseController as AdminCourseController;
+use App\Http\Controllers\Admin\ContactMessageController as AdminContactMessageController;
 use App\Http\Controllers\Admin\DashboardController as AdminDashboardController;
 use App\Http\Controllers\Admin\DiscountController as AdminDiscountController;
 use App\Http\Controllers\Admin\MediaController as AdminMediaController;
@@ -159,6 +160,15 @@ Route::prefix('admin')
         Route::resource('surveys', AdminSurveyController::class)->middleware('admin.permission:admin.surveys');
 
         Route::resource('tickets', AdminTicketController::class)->middleware('admin.permission:admin.tickets');
+        Route::get('contact-messages', [AdminContactMessageController::class, 'index'])
+            ->middleware('admin.permission:admin.tickets')
+            ->name('contact-messages.index');
+        Route::patch('contact-messages/{contactMessage}/read-status', [AdminContactMessageController::class, 'updateReadStatus'])
+            ->middleware('admin.permission:admin.tickets')
+            ->name('contact-messages.read-status');
+        Route::patch('contact-messages/{contactMessage}/flag-status', [AdminContactMessageController::class, 'updateFlagStatus'])
+            ->middleware('admin.permission:admin.tickets')
+            ->name('contact-messages.flag-status');
         Route::post('media/wysiwyg', [AdminMediaController::class, 'wysiwyg'])->middleware('admin.permission:admin.media')->name('media.wysiwyg');
         Route::get('media/{media}/stream', [AdminMediaController::class, 'stream'])->middleware('admin.permission:admin.media')->name('media.stream');
         Route::resource('media', AdminMediaController::class)->middleware('admin.permission:admin.media')->except(['edit', 'update']);

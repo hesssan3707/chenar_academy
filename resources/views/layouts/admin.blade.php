@@ -72,6 +72,9 @@
                             }
                         })
                         ->count();
+                    $unreadContactMessagesCount = \Illuminate\Support\Facades\Schema::hasTable('contact_messages')
+                        ? \App\Models\ContactMessage::query()->where('is_read', false)->count()
+                        : 0;
                 @endphp
 
                 @php
@@ -112,6 +115,10 @@
                             @if (($unreadTicketsCount ?? 0) > 0)
                                 <span class="badge badge--brand" style="margin-right: 8px;">{{ (int) $unreadTicketsCount }}</span>
                             @endif
+                        </a>
+                        <a class="admin-menu__link @if (request()->routeIs('admin.contact-messages.*')) is-active @endif" href="{{ route('admin.contact-messages.index') }}">
+                            پیام‌های تماس
+                            <span class="badge badge--brand" style="margin-right: 8px;" data-unread-contact-messages-badge @if ($unreadContactMessagesCount < 1) hidden @endif>{{ (int) $unreadContactMessagesCount }}</span>
                         </a>
                     @endif
                     @if ($canAdmin('admin.surveys'))

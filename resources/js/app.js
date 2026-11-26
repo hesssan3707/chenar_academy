@@ -33,6 +33,8 @@ window.initApp = function() {
     initAdminWysiwygUi();
     initAdminBulkDiscountUi();
     initAdminCouponFormUi();
+    initContactFormUi();
+    initAdminContactMessagesUi();
     initAdminProductInitialSelectsUi();
     initAdminMediaPreviewUi();
     initHomeRowsAutoHideUi();
@@ -101,6 +103,239 @@ window.initApp = function() {
         });
     }
 };
+
+function initContactFormUi() {
+    document.querySelectorAll('[data-contact-category]').forEach((categoryInput) => {
+        const form = categoryInput.closest('form');
+        if (!form || categoryInput.dataset.contactCategoryBound === '1') {
+            return;
+        }
+
+        categoryInput.dataset.contactCategoryBound = '1';
+
+        const contactLabel = form.querySelector('[data-contact-label]');
+        const contactInput = form.querySelector('[data-contact-value]');
+        const messageInput = form.querySelector('[data-contact-message]');
+
+        const update = () => {
+            const isCollaboration = categoryInput.value === 'collaboration';
+            if (contactLabel) contactLabel.textContent = isCollaboration ? 'شماره تماس' : 'شماره تماس یا ایمیل';
+            if (messageInput) {
+                messageInput.placeholder = isCollaboration
+                    ? messageInput.dataset.collaborationPlaceholder
+                    : messageInput.dataset.defaultPlaceholder;
+            }
+            if (contactInput) {
+                if (isCollaboration) {
+                    contactInput.setAttribute('inputmode', 'tel');
+                    contactInput.setAttribute('placeholder', 'شماره تماس شما');
+                } else {
+                    contactInput.removeAttribute('inputmode');
+                    contactInput.setAttribute('placeholder', 'شماره تماس یا نشانی ایمیل شما');
+                }
+            }
+        };
+
+        categoryInput.addEventListener('change', update);
+        update();
+    });
+}
+
+function initAdminContactMessagesUi() {
+    const modal = document.querySelector('[data-contact-message-modal]');
+    if (!(modal instanceof HTMLElement) || modal.dataset.boundContactMessages === '1') {
+        return;
+    }
+
+    modal.dataset.boundContactMessages = '1';
+
+    const messageContent = modal.querySelector('[data-contact-message-content]');
+    const senderName = modal.querySelector('[data-contact-message-sender-name]');
+    const senderContact = modal.querySelector('[data-contact-message-sender-contact]');
+    const closeButton = modal.querySelector('[data-contact-message-close]');
+    const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+    let activeViewButton = null;
+
+    const notify = (type, message) => {
+        if (typeof window.showToast === 'function') {
+            window.showToast({ type, title: type === 'success' ? 'انجام شد' : 'خطا', message });
+        }
+    };
+
+    const updateUnreadMessagesBadge = (count) => {
+        const badge = document.querySelector('[data-unread-contact-messages-badge]');
+        if (!(badge instanceof HTMLElement) || !Number.isInteger(count) || count < 0) return;
+
+        badge.textContent = String(count);
+        badge.hidden = count === 0;
+    };
+
+    const responseMessage = (data, fallback) => {
+        const firstValidationError = data?.errors
+            ? Object.values(data.errors).flat().find((message) => typeof message === 'string')
+            : null;
+        return firstValidationError || data?.message || fallback;
+    };
+
+    const sendPatch = async (url, payload) => {
+        let response;
+        try {
+            response = await fetch(url, {
+                method: 'PATCH',
+                credentials: 'same-origin',
+                headers: {
+                    'Accept': 'application/json',
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': csrfToken,
+                    'X-Requested-With': 'XMLHttpRequest',
+                },
+                body: JSON.stringify(payload),
+            });
+        } catch (error) {
+            console.error('Contact message request failed:', error);
+            notify('danger', 'ارتباط با سرور برقرار نشد. لطفاً دوباره تلاش کنید.');
+            return null;
+        }
+
+        let data;
+        try {
+            data = await response.json();
+        } catch (error) {
+            console.error('Contact message response was not valid JSON:', error);
+            notify('danger', `پاسخ سرور قابل پردازش نیست (کد ${response.status}).`);
+            return null;
+        }
+
+        if (!response.ok || data?.ok !== true) {
+            notify('danger', responseMessage(data, `درخواست با خطای سرور مواجه شد (کد ${response.status}).`));
+            return null;
+        }
+
+        if (typeof data.unread_count === 'number') {
+            updateUnreadMessagesBadge(data.unread_count);
+        }
+
+        return data;
+    };
+
+    const updateReadAppearance = (button) => {
+        const row = button.closest('[data-contact-message-row]');
+        if (!row) return;
+
+        row.dataset.isRead = '1';
+        row.classList.remove('contact-message-row--unread');
+        row.classList.add('contact-message-row--read');
+        button.dataset.isRead = '1';
+    };
+
+    const closeModal = async () => {
+        modal.hidden = true;
+        document.body.classList.remove('has-modal');
+
+        const button = activeViewButton;
+        activeViewButton = null;
+
+        if (button && button.dataset.isRead !== '1') {
+            const result = await sendPatch(button.dataset.readUrl, { is_read: true });
+            if (result?.is_read === true) {
+                updateReadAppearance(button);
+            }
+        }
+
+        if (button instanceof HTMLElement) button.focus();
+    };
+
+    document.addEventListener('click', (event) => {
+        const target = event.target;
+        if (!(target instanceof Element)) return;
+
+        const openButton = target.closest('[data-contact-message-open]');
+        if (openButton instanceof HTMLButtonElement) {
+            activeViewButton = openButton;
+            const fullMessage = openButton.closest('[data-contact-message-row]')?.querySelector('[data-contact-message-full]');
+            const details = fullMessage?.content;
+            if (senderName) senderName.textContent = details?.querySelector('[data-contact-message-sender-name]')?.textContent || '';
+            if (senderContact) senderContact.textContent = details?.querySelector('[data-contact-message-sender-contact]')?.textContent || '';
+            if (messageContent) messageContent.textContent = details?.querySelector('[data-contact-message-text]')?.textContent || '';
+            modal.hidden = false;
+            document.body.classList.add('has-modal');
+            if (closeButton instanceof HTMLElement) closeButton.focus();
+            return;
+        }
+
+        if (target.closest('[data-contact-message-close]') && !modal.hidden) {
+            closeModal();
+        }
+    });
+
+    document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && !modal.hidden) {
+            closeModal();
+        }
+    });
+
+    document.addEventListener('submit', async (event) => {
+        const form = event.target;
+        if (!(form instanceof HTMLFormElement) || !form.matches('[data-contact-message-flag-form]')) return;
+
+        event.preventDefault();
+        if (form.dataset.flagSubmitting === '1') return;
+
+        const button = form.querySelector('[data-contact-message-flag]');
+        const input = form.querySelector('input[name="is_flagged"]');
+        if (!(button instanceof HTMLButtonElement) || !(input instanceof HTMLInputElement)) return;
+
+        form.dataset.flagSubmitting = '1';
+        button.disabled = true;
+        button.setAttribute('aria-busy', 'true');
+        try {
+            const result = await sendPatch(form.action, { is_flagged: input.value === '1' });
+            if (result && typeof result.is_flagged === 'boolean') {
+                const isFlagged = result.is_flagged;
+                button.dataset.isFlagged = isFlagged ? '1' : '0';
+                button.setAttribute('aria-pressed', isFlagged ? 'true' : 'false');
+                const label = isFlagged ? 'برداشتن نشان بازبینی' : 'نشان‌گذاری برای بازبینی';
+                button.setAttribute('aria-label', label);
+                button.title = label;
+                button.classList.toggle('is-flagged', isFlagged);
+                const icon = button.querySelector('svg');
+                if (icon) icon.setAttribute('fill', isFlagged ? 'currentColor' : 'none');
+                input.value = isFlagged ? '0' : '1';
+                notify('success', result.message || 'وضعیت بازبینی به‌روزرسانی شد.');
+
+                const row = button.closest('[data-contact-message-row]');
+                const list = button.closest('[data-contact-message-list]');
+                if (!isFlagged && list?.dataset.flaggedOnly === '1' && row) {
+                    const tableBody = row.closest('tbody');
+                    row.remove();
+                    if (tableBody && !tableBody.querySelector('tr')) {
+                        const container = list.parentElement;
+                        const pagination = container?.querySelector('.admin-pagination');
+                        list.remove();
+                        if (container) {
+                            const emptyState = document.createElement('div');
+                            emptyState.className = 'panel max-w-md';
+                            const hasOtherPages = Boolean(pagination?.querySelector('a'));
+                            emptyState.textContent = hasOtherPages
+                                ? 'در این صفحه پیامی برای نمایش وجود ندارد.'
+                                : 'پیامی برای نمایش وجود ندارد.';
+                            if (pagination) {
+                                pagination.before(emptyState);
+                                if (!hasOtherPages) pagination.remove();
+                            } else {
+                                container.append(emptyState);
+                            }
+                        }
+                    }
+                }
+            }
+        } finally {
+            delete form.dataset.flagSubmitting;
+            button.disabled = false;
+            button.removeAttribute('aria-busy');
+        }
+    });
+}
 
 function initAdminBulkDiscountUi() {
     if (!isAdminTheme()) {
@@ -320,35 +555,54 @@ function initCheckoutCouponUi() {
         setLoading(true);
 
         try {
-            const response = await fetch(form.action, {
-                method: 'POST',
-                headers: {
-                    'X-Requested-With': 'XMLHttpRequest',
-                    'Accept': 'application/json',
-                },
-                credentials: 'same-origin',
-                body: new FormData(form),
-            });
+            const body = new FormData(form);
+            let response;
+            try {
+                response = await fetch(form.action, {
+                    method: 'POST',
+                    headers: {
+                        'X-Requested-With': 'XMLHttpRequest',
+                        'Accept': 'application/json',
+                    },
+                    credentials: 'same-origin',
+                    body,
+                });
+            } catch (error) {
+                console.error('Coupon request failed before a response was received:', error);
+                setMessage('ارتباط با سرور برقرار نشد. دوباره تلاش کنید.', 'error');
+                return;
+            }
 
-            let data = null;
+            let data;
             try {
                 data = await response.json();
-            } catch (e) {}
+            } catch (error) {
+                console.error('Coupon response was not valid JSON:', error);
+                setMessage(`پاسخ سرور قابل پردازش نیست (کد ${response.status}).`, 'error');
+                return;
+            }
 
-            if (!response.ok) {
-                const message = data?.message || 'کد تخفیف نامعتبر است یا شرایط استفاده را ندارد.';
-                syncInvoice(data);
+            if (!response.ok || data?.ok !== true) {
+                const message = data?.message || `درخواست با خطای سرور مواجه شد (کد ${response.status}).`;
+                try {
+                    syncInvoice(data);
+                } catch (error) {
+                    console.error('Could not update invoice after coupon error:', error);
+                }
                 setMessage(message, 'error');
                 return;
             }
 
-            syncInvoice(data);
-            if (input instanceof HTMLInputElement && typeof data?.couponCode === 'string') {
-                input.value = data.couponCode;
+            try {
+                syncInvoice(data);
+                if (input instanceof HTMLInputElement && typeof data.couponCode === 'string') {
+                    input.value = data.couponCode;
+                }
+                setMessage(data.message || '', data.type === 'error' ? 'error' : 'success');
+            } catch (error) {
+                console.error('Coupon operation succeeded but the checkout view could not be updated:', error);
+                setMessage('کد تخفیف پردازش شد، اما نمایش فاکتور به‌روزرسانی نشد. صفحه را بازخوانی کنید.', 'error');
             }
-            setMessage(data?.message || '', data?.type === 'error' ? 'error' : 'success');
-        } catch (e) {
-            setMessage('خطا در ارتباط. دوباره تلاش کنید.', 'error');
         } finally {
             setLoading(false);
         }
@@ -1224,7 +1478,7 @@ function ensureFormProgressUi(form) {
 }
 
 function bindAdminUploadForm(form) {
-    if (!form || form.dataset.uploadBound === '1') {
+    if (!form || form.dataset.uploadBound === '1' || form.hasAttribute('data-picker-upload-form')) {
         return;
     }
 
