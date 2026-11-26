@@ -42,12 +42,14 @@ class SettingController extends Controller
         $backgroundVideosMediaId = null;
         $backgroundBookletsMediaId = null;
         $backgroundOtherMediaId = null;
+        $backgroundMobileMediaIds = ['default' => null, 'home' => null, 'videos' => null, 'booklets' => null, 'other' => null];
         $logoPreviewUrl = null;
         $backgroundDefaultPreviewUrl = null;
         $backgroundHomePreviewUrl = null;
         $backgroundVideosPreviewUrl = null;
         $backgroundBookletsPreviewUrl = null;
         $backgroundOtherPreviewUrl = null;
+        $backgroundMobilePreviewUrls = ['default' => null, 'home' => null, 'videos' => null, 'booklets' => null, 'other' => null];
 
         if (Schema::hasTable('settings')) {
             $setting = Setting::query()->where('key', 'page.about')->first();
@@ -82,6 +84,10 @@ class SettingController extends Controller
                 $backgroundVideosMediaId = isset($backgroundValue['videos_media_id']) && is_numeric($backgroundValue['videos_media_id']) ? (int) $backgroundValue['videos_media_id'] : null;
                 $backgroundBookletsMediaId = isset($backgroundValue['booklets_media_id']) && is_numeric($backgroundValue['booklets_media_id']) ? (int) $backgroundValue['booklets_media_id'] : null;
                 $backgroundOtherMediaId = isset($backgroundValue['other_media_id']) && is_numeric($backgroundValue['other_media_id']) ? (int) $backgroundValue['other_media_id'] : null;
+                foreach (array_keys($backgroundMobileMediaIds) as $group) {
+                    $id = $backgroundValue[$group . '_mobile_media_id'] ?? null;
+                    $backgroundMobileMediaIds[$group] = is_numeric($id) ? (int) $id : null;
+                }
             }
 
             if (Schema::hasTable('media')) {
@@ -92,6 +98,7 @@ class SettingController extends Controller
                     $backgroundVideosMediaId,
                     $backgroundBookletsMediaId,
                     $backgroundOtherMediaId,
+                    ...array_values($backgroundMobileMediaIds),
                 ])->filter(fn ($id) => is_int($id) && $id > 0)->values();
 
                 $mediaById = $mediaIds->isNotEmpty()
@@ -124,6 +131,9 @@ class SettingController extends Controller
                 $backgroundVideosPreviewUrl = $previewUrlFor($backgroundVideosMediaId);
                 $backgroundBookletsPreviewUrl = $previewUrlFor($backgroundBookletsMediaId);
                 $backgroundOtherPreviewUrl = $previewUrlFor($backgroundOtherMediaId);
+                foreach ($backgroundMobileMediaIds as $group => $mediaId) {
+                    $backgroundMobilePreviewUrls[$group] = $previewUrlFor($mediaId);
+                }
             }
         }
 
@@ -157,6 +167,8 @@ class SettingController extends Controller
             'backgroundVideosPreviewUrl' => $backgroundVideosPreviewUrl,
             'backgroundBookletsPreviewUrl' => $backgroundBookletsPreviewUrl,
             'backgroundOtherPreviewUrl' => $backgroundOtherPreviewUrl,
+            'backgroundMobileMediaIds' => $backgroundMobileMediaIds,
+            'backgroundMobilePreviewUrls' => $backgroundMobilePreviewUrls,
         ]);
     }
 
@@ -200,6 +212,16 @@ class SettingController extends Controller
             'background_videos_file' => ['nullable', 'file', 'image', 'max:10240'],
             'background_booklets_file' => ['nullable', 'file', 'image', 'max:10240'],
             'background_other_file' => ['nullable', 'file', 'image', 'max:10240'],
+            'background_default_mobile_media_id' => $backgroundRule,
+            'background_home_mobile_media_id' => $backgroundRule,
+            'background_videos_mobile_media_id' => $backgroundRule,
+            'background_booklets_mobile_media_id' => $backgroundRule,
+            'background_other_mobile_media_id' => $backgroundRule,
+            'background_default_mobile_file' => ['nullable', 'file', 'image', 'max:10240'],
+            'background_home_mobile_file' => ['nullable', 'file', 'image', 'max:10240'],
+            'background_videos_mobile_file' => ['nullable', 'file', 'image', 'max:10240'],
+            'background_booklets_mobile_file' => ['nullable', 'file', 'image', 'max:10240'],
+            'background_other_mobile_file' => ['nullable', 'file', 'image', 'max:10240'],
         ]);
 
         if (Schema::hasTable('settings')) {
@@ -299,6 +321,11 @@ class SettingController extends Controller
             $backgroundVideosMediaId = ($validated['background_videos_media_id'] ?? null) !== null ? (int) $validated['background_videos_media_id'] : null;
             $backgroundBookletsMediaId = ($validated['background_booklets_media_id'] ?? null) !== null ? (int) $validated['background_booklets_media_id'] : null;
             $backgroundOtherMediaId = ($validated['background_other_media_id'] ?? null) !== null ? (int) $validated['background_other_media_id'] : null;
+            $backgroundMobileMediaIds = [];
+            foreach (['default', 'home', 'videos', 'booklets', 'other'] as $group) {
+                $field = 'background_' . $group . '_mobile_media_id';
+                $backgroundMobileMediaIds[$group] = ($validated[$field] ?? null) !== null ? (int) $validated[$field] : null;
+            }
 
             if (Schema::hasTable('media')) {
                 $logoFile = $request->file('logo_file');
@@ -330,6 +357,13 @@ class SettingController extends Controller
                 if ($otherFile instanceof UploadedFile) {
                     $backgroundOtherMediaId = $this->storeUploadedMedia($otherFile, 'public', 'media')->id;
                 }
+
+                foreach (array_keys($backgroundMobileMediaIds) as $group) {
+                    $mobileFile = $request->file('background_' . $group . '_mobile_file');
+                    if ($mobileFile instanceof UploadedFile) {
+                        $backgroundMobileMediaIds[$group] = $this->storeUploadedMedia($mobileFile, 'public', 'media')->id;
+                    }
+                }
             }
 
             Setting::query()->updateOrCreate(
@@ -345,6 +379,11 @@ class SettingController extends Controller
                     'videos_media_id' => $backgroundVideosMediaId,
                     'booklets_media_id' => $backgroundBookletsMediaId,
                     'other_media_id' => $backgroundOtherMediaId,
+                    'default_mobile_media_id' => $backgroundMobileMediaIds['default'],
+                    'home_mobile_media_id' => $backgroundMobileMediaIds['home'],
+                    'videos_mobile_media_id' => $backgroundMobileMediaIds['videos'],
+                    'booklets_mobile_media_id' => $backgroundMobileMediaIds['booklets'],
+                    'other_mobile_media_id' => $backgroundMobileMediaIds['other'],
                 ]]
             );
         }

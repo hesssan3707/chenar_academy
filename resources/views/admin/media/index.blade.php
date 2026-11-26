@@ -24,13 +24,17 @@
 
             @if ($isPicker)
                 <div class="panel" style="margin-bottom: 18px;">
-                    <div data-picker-upload-form data-upload-url="{{ route('admin.media.store') }}" class="cluster" style="gap: 12px; align-items: flex-end; flex-wrap: wrap;">
+                    <form method="post" action="{{ route('admin.media.store', ['picker' => 1, 'field' => $pickerField]) }}"
+                        enctype="multipart/form-data" data-picker-upload-form class="cluster"
+                        style="gap: 12px; align-items: flex-end; flex-wrap: wrap;">
+                        @csrf
+                        <input type="hidden" name="disk" value="public">
                         <label class="field" style="flex: 1 1 240px; margin: 0;">
                             <span class="field__label">آپلود تصویر جدید</span>
-                            <input type="file" name="file" accept="image/*" data-picker-upload-file>
+                            <input type="file" name="file" accept="image/*" data-picker-upload-file required>
                         </label>
-                        <button class="btn btn--primary" type="button" data-picker-upload-submit>آپلود</button>
-                    </div>
+                        <button class="btn btn--primary" type="submit" data-picker-upload-submit>آپلود</button>
+                    </form>
                 </div>
             @endif
 
@@ -253,6 +257,11 @@
             const uploadForm = document.querySelector('[data-picker-upload-form]');
             if (uploadForm instanceof HTMLFormElement && isPicker) {
                 uploadForm.addEventListener('submit', async (event) => {
+                    if (uploadForm.dataset.uploading === '1') {
+                        event.preventDefault();
+                        return;
+                    }
+
                     event.preventDefault();
                     const submitBtn = uploadForm.querySelector('[data-picker-upload-submit]');
                     const fileInput = uploadForm.querySelector('input[type="file"]');
@@ -260,6 +269,7 @@
                         return;
                     }
 
+                    uploadForm.dataset.uploading = '1';
                     if (submitBtn) submitBtn.setAttribute('disabled', 'disabled');
 
                     let response;
@@ -277,6 +287,7 @@
                     } catch (error) {
                         console.error('Media upload request failed:', error);
                         notify('danger', 'ارتباط با سرور برقرار نشد؛ رسانه آپلود نشد.');
+                        delete uploadForm.dataset.uploading;
                         if (submitBtn) submitBtn.removeAttribute('disabled');
                         return;
                     }
@@ -287,6 +298,7 @@
                     } catch (error) {
                         console.error('Media upload response was not valid JSON:', error);
                         notify('danger', `پاسخ سرور قابل پردازش نیست (کد ${response.status}).`);
+                        delete uploadForm.dataset.uploading;
                         if (submitBtn) submitBtn.removeAttribute('disabled');
                         return;
                     }
@@ -294,6 +306,7 @@
                     const firstError = data?.errors ? Object.values(data.errors).flat().find((message) => typeof message === 'string') : null;
                     if (!response.ok || !data?.media) {
                         notify('danger', firstError || data?.message || `آپلود رسانه با خطای سرور مواجه شد (کد ${response.status}).`);
+                        delete uploadForm.dataset.uploading;
                         if (submitBtn) submitBtn.removeAttribute('disabled');
                         return;
                     }
@@ -355,6 +368,7 @@
                                 selectBtn.type = 'button';
                                 selectBtn.setAttribute('data-picker-select', String(m.id));
                                 selectBtn.setAttribute('data-picker-field', pickerField);
+                                selectBtn.setAttribute('data-picker-stream-url', m.stream_url || '');
                                 selectBtn.textContent = 'انتخاب';
                                 actions.appendChild(selectBtn);
                             }
@@ -380,6 +394,7 @@
                         console.error('Media was uploaded but the list could not be updated:', error);
                         notify('warning', 'رسانه با موفقیت آپلود شد، اما فهرست به‌روزرسانی نشد. صفحه را بازخوانی کنید.');
                     } finally {
+                        delete uploadForm.dataset.uploading;
                         if (submitBtn) submitBtn.removeAttribute('disabled');
                     }
                 });

@@ -267,6 +267,10 @@ class AppServiceProvider extends ServiceProvider
                 'videos' => '',
                 'booklets' => '',
                 'other' => '',
+                'home_mobile' => '',
+                'videos_mobile' => '',
+                'booklets_mobile' => '',
+                'other_mobile' => '',
             ];
             $logoUrl = '';
 
@@ -309,8 +313,15 @@ class AppServiceProvider extends ServiceProvider
                 'booklets' => isset($value['booklets_media_id']) && is_numeric($value['booklets_media_id']) ? (int) $value['booklets_media_id'] : null,
                 'other' => isset($value['other_media_id']) && is_numeric($value['other_media_id']) ? (int) $value['other_media_id'] : null,
             ];
+            $mobileMap = [
+                'default' => isset($value['default_mobile_media_id']) && is_numeric($value['default_mobile_media_id']) ? (int) $value['default_mobile_media_id'] : null,
+                'home' => isset($value['home_mobile_media_id']) && is_numeric($value['home_mobile_media_id']) ? (int) $value['home_mobile_media_id'] : null,
+                'videos' => isset($value['videos_mobile_media_id']) && is_numeric($value['videos_mobile_media_id']) ? (int) $value['videos_mobile_media_id'] : null,
+                'booklets' => isset($value['booklets_mobile_media_id']) && is_numeric($value['booklets_mobile_media_id']) ? (int) $value['booklets_mobile_media_id'] : null,
+                'other' => isset($value['other_mobile_media_id']) && is_numeric($value['other_mobile_media_id']) ? (int) $value['other_mobile_media_id'] : null,
+            ];
 
-            $ids = collect($map)->filter(fn ($id) => is_int($id) && $id > 0)->unique()->values();
+            $ids = collect([...array_values($map), ...array_values($mobileMap)])->filter(fn ($id) => is_int($id) && $id > 0)->unique()->values();
             if ($logoMediaId && $logoMediaId > 0) {
                 $ids = $ids->push($logoMediaId)->unique()->values();
             }
@@ -363,6 +374,24 @@ class AppServiceProvider extends ServiceProvider
                 }
 
                 $backgrounds[$group] = route('media.stream', $media->id);
+            }
+
+            foreach (['home', 'videos', 'booklets', 'other'] as $group) {
+                $mobileId = $mobileMap[$group];
+                $mobileMedia = $mobileId ? $mediaById->get($mobileId) : null;
+                $mobileUrl = '';
+                if ($mobileMedia && $mobileMedia->disk === 'public' && str_starts_with(strtolower((string) $mobileMedia->mime_type), 'image/') && (string) $mobileMedia->path !== '') {
+                    $mobileUrl = route('media.stream', $mobileMedia->id);
+                }
+
+                if (! $mobileUrl && ! $map[$group] && $mobileMap['default']) {
+                    $defaultMobile = $mediaById->get($mobileMap['default']);
+                    if ($defaultMobile && $defaultMobile->disk === 'public' && str_starts_with(strtolower((string) $defaultMobile->mime_type), 'image/') && (string) $defaultMobile->path !== '') {
+                        $mobileUrl = route('media.stream', $defaultMobile->id);
+                    }
+                }
+
+                $backgrounds[$group . '_mobile'] = $mobileUrl ?: $backgrounds[$group];
             }
 
             $view->with('spaBackgrounds', $backgrounds);

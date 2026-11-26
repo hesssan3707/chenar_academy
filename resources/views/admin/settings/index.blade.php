@@ -53,9 +53,6 @@
                             <label class="field">
                                 <span class="field__label">لوگوی سایت</span>
                                 <input type="hidden" name="logo_media_id" value="{{ old('logo_media_id', (string) ($logoMediaId ?? '')) }}">
-                                <div class="field__hint" data-bg-id-text="logo_media_id">
-                                    {{ old('logo_media_id', (string) ($logoMediaId ?? '')) ?: '—' }}
-                                </div>
                                 <input type="file" name="logo_file" accept="image/*">
                                 <div class="field__hint">
                                     <button class="btn btn--secondary btn--sm" type="button"
@@ -247,172 +244,7 @@
                     </div>
 
                     <div class="settings-tab-panel" data-settings-panel="backgrounds" hidden>
-                        <div class="grid admin-grid-2 admin-grid-2--flush">
-                            <label class="field">
-                                <span class="field__label">پس‌زمینه پیش‌فرض</span>
-                                <input type="hidden" name="background_default_media_id"
-                                    value="{{ old('background_default_media_id', (string) ($backgroundDefaultMediaId ?? '')) }}">
-                                <div class="field__hint" data-bg-id-text="background_default_media_id">
-                                    {{ old('background_default_media_id', (string) ($backgroundDefaultMediaId ?? '')) ?: '—' }}
-                                </div>
-                                <input type="file" name="background_default_file" accept="image/*">
-                                <div class="field__hint">
-                                    <button class="btn btn--secondary btn--sm" type="button"
-                                        data-open-media-picker="background_default_media_id">انتخاب از رسانه‌ها</button>
-                                    <button class="btn btn--ghost btn--sm" type="button"
-                                        data-clear-media-picker="background_default_media_id">پاک کردن</button>
-                                </div>
-                                @if (! empty($backgroundDefaultPreviewUrl))
-                                    <div class="field__hint" data-bg-preview="background_default_media_id">
-                                        <button type="button"
-                                            style="all: unset; cursor: zoom-in; display: inline-block;"
-                                            data-media-preview-src="{{ $backgroundDefaultPreviewUrl }}"
-                                            data-media-preview-type="image"
-                                            data-media-preview-label="پیش‌نمایش پس‌زمینه پیش‌فرض">
-                                            <img src="{{ $backgroundDefaultPreviewUrl }}" alt="" style="max-width:260px;max-height:140px;border-radius:12px;border:1px solid rgba(255,255,255,.12); display: block;">
-                                        </button>
-                                    </div>
-                                @endif
-                                @error('background_default_file')
-                                    <div class="field__error">{{ $message }}</div>
-                                @enderror
-                                @error('background_default_media_id')
-                                    <div class="field__error">{{ $message }}</div>
-                                @enderror
-                            </label>
-
-                            <label class="field">
-                                <span class="field__label">پس‌زمینه صفحه خانه</span>
-                                <input type="hidden" name="background_home_media_id"
-                                    value="{{ old('background_home_media_id', (string) ($backgroundHomeMediaId ?? '')) }}">
-                                <div class="field__hint" data-bg-id-text="background_home_media_id">
-                                    {{ old('background_home_media_id', (string) ($backgroundHomeMediaId ?? '')) ?: '—' }}
-                                </div>
-                                <input type="file" name="background_home_file" accept="image/*">
-                                <div class="field__hint">
-                                    <button class="btn btn--secondary btn--sm" type="button"
-                                        data-open-media-picker="background_home_media_id">انتخاب از رسانه‌ها</button>
-                                    <button class="btn btn--ghost btn--sm" type="button"
-                                        data-clear-media-picker="background_home_media_id">پاک کردن</button>
-                                </div>
-                                @if (! empty($backgroundHomePreviewUrl))
-                                    <div class="field__hint" data-bg-preview="background_home_media_id">
-                                        <button type="button"
-                                            style="all: unset; cursor: zoom-in; display: inline-block;"
-                                            data-media-preview-src="{{ $backgroundHomePreviewUrl }}"
-                                            data-media-preview-type="image"
-                                            data-media-preview-label="پیش‌نمایش پس‌زمینه صفحه خانه">
-                                            <img src="{{ $backgroundHomePreviewUrl }}" alt="" style="max-width:260px;max-height:140px;border-radius:12px;border:1px solid rgba(255,255,255,.12); display: block;">
-                                        </button>
-                                    </div>
-                                @endif
-                                @error('background_home_file')
-                                    <div class="field__error">{{ $message }}</div>
-                                @enderror
-                                @error('background_home_media_id')
-                                    <div class="field__error">{{ $message }}</div>
-                                @enderror
-                            </label>
-
-                            <label class="field">
-                                <span class="field__label">پس‌زمینه صفحات ویدیو</span>
-                                <input type="hidden" name="background_videos_media_id"
-                                    value="{{ old('background_videos_media_id', (string) ($backgroundVideosMediaId ?? '')) }}">
-                                <div class="field__hint" data-bg-id-text="background_videos_media_id">
-                                    {{ old('background_videos_media_id', (string) ($backgroundVideosMediaId ?? '')) ?: '—' }}
-                                </div>
-                                <input type="file" name="background_videos_file" accept="image/*">
-                                <div class="field__hint">
-                                    <button class="btn btn--secondary btn--sm" type="button"
-                                        data-open-media-picker="background_videos_media_id">انتخاب از رسانه‌ها</button>
-                                    <button class="btn btn--ghost btn--sm" type="button"
-                                        data-clear-media-picker="background_videos_media_id">پاک کردن</button>
-                                </div>
-                                @if (! empty($backgroundVideosPreviewUrl))
-                                    <div class="field__hint" data-bg-preview="background_videos_media_id">
-                                        <button type="button"
-                                            style="all: unset; cursor: zoom-in; display: inline-block;"
-                                            data-media-preview-src="{{ $backgroundVideosPreviewUrl }}"
-                                            data-media-preview-type="image"
-                                            data-media-preview-label="پیش‌نمایش پس‌زمینه صفحات ویدیو">
-                                            <img src="{{ $backgroundVideosPreviewUrl }}" alt="" style="max-width:260px;max-height:140px;border-radius:12px;border:1px solid rgba(255,255,255,.12); display: block;">
-                                        </button>
-                                    </div>
-                                @endif
-                                @error('background_videos_file')
-                                    <div class="field__error">{{ $message }}</div>
-                                @enderror
-                                @error('background_videos_media_id')
-                                    <div class="field__error">{{ $message }}</div>
-                                @enderror
-                            </label>
-
-                            <label class="field">
-                                <span class="field__label">پس‌زمینه صفحات جزوه/پی‌دی‌اف</span>
-                                <input type="hidden" name="background_booklets_media_id"
-                                    value="{{ old('background_booklets_media_id', (string) ($backgroundBookletsMediaId ?? '')) }}">
-                                <div class="field__hint" data-bg-id-text="background_booklets_media_id">
-                                    {{ old('background_booklets_media_id', (string) ($backgroundBookletsMediaId ?? '')) ?: '—' }}
-                                </div>
-                                <input type="file" name="background_booklets_file" accept="image/*">
-                                <div class="field__hint">
-                                    <button class="btn btn--secondary btn--sm" type="button"
-                                        data-open-media-picker="background_booklets_media_id">انتخاب از رسانه‌ها</button>
-                                    <button class="btn btn--ghost btn--sm" type="button"
-                                        data-clear-media-picker="background_booklets_media_id">پاک کردن</button>
-                                </div>
-                                @if (! empty($backgroundBookletsPreviewUrl))
-                                    <div class="field__hint" data-bg-preview="background_booklets_media_id">
-                                        <button type="button"
-                                            style="all: unset; cursor: zoom-in; display: inline-block;"
-                                            data-media-preview-src="{{ $backgroundBookletsPreviewUrl }}"
-                                            data-media-preview-type="image"
-                                            data-media-preview-label="پیش‌نمایش پس‌زمینه صفحات جزوه">
-                                            <img src="{{ $backgroundBookletsPreviewUrl }}" alt="" style="max-width:260px;max-height:140px;border-radius:12px;border:1px solid rgba(255,255,255,.12); display: block;">
-                                        </button>
-                                    </div>
-                                @endif
-                                @error('background_booklets_file')
-                                    <div class="field__error">{{ $message }}</div>
-                                @enderror
-                                @error('background_booklets_media_id')
-                                    <div class="field__error">{{ $message }}</div>
-                                @enderror
-                            </label>
-
-                            <label class="field">
-                                <span class="field__label">پس‌زمینه سایر صفحات</span>
-                                <input type="hidden" name="background_other_media_id"
-                                    value="{{ old('background_other_media_id', (string) ($backgroundOtherMediaId ?? '')) }}">
-                                <div class="field__hint" data-bg-id-text="background_other_media_id">
-                                    {{ old('background_other_media_id', (string) ($backgroundOtherMediaId ?? '')) ?: '—' }}
-                                </div>
-                                <input type="file" name="background_other_file" accept="image/*">
-                                <div class="field__hint">
-                                    <button class="btn btn--secondary btn--sm" type="button"
-                                        data-open-media-picker="background_other_media_id">انتخاب از رسانه‌ها</button>
-                                    <button class="btn btn--ghost btn--sm" type="button"
-                                        data-clear-media-picker="background_other_media_id">پاک کردن</button>
-                                </div>
-                                @if (! empty($backgroundOtherPreviewUrl))
-                                    <div class="field__hint" data-bg-preview="background_other_media_id">
-                                        <button type="button"
-                                            style="all: unset; cursor: zoom-in; display: inline-block;"
-                                            data-media-preview-src="{{ $backgroundOtherPreviewUrl }}"
-                                            data-media-preview-type="image"
-                                            data-media-preview-label="پیش‌نمایش پس‌زمینه سایر صفحات">
-                                            <img src="{{ $backgroundOtherPreviewUrl }}" alt="" style="max-width:260px;max-height:140px;border-radius:12px;border:1px solid rgba(255,255,255,.12); display: block;">
-                                        </button>
-                                    </div>
-                                @endif
-                                @error('background_other_file')
-                                    <div class="field__error">{{ $message }}</div>
-                                @enderror
-                                @error('background_other_media_id')
-                                    <div class="field__error">{{ $message }}</div>
-                                @enderror
-                            </label>
-                        </div>
+                        @include('admin.settings._backgrounds')
                     </div>
 
                     <div class="form-actions">
@@ -516,19 +348,53 @@
                 document.body.classList.add('has-modal');
             };
 
-            const setFieldValue = (fieldName, value) => {
+            const setFieldValue = (fieldName, value, streamUrl = '') => {
                 const input = document.querySelector('input[name="' + String(fieldName) + '"]');
                 if (!(input instanceof HTMLInputElement)) return;
                 input.value = value ? String(value) : '';
 
-                const text = document.querySelector('[data-bg-id-text="' + String(fieldName) + '"]');
-                if (text) {
-                    text.textContent = input.value ? input.value : '—';
+                let preview = Array.from(document.querySelectorAll('[data-bg-preview]'))
+                    .find((node) => node.getAttribute('data-bg-preview') === String(fieldName));
+                if (input.value && streamUrl) {
+                    if (!(preview instanceof HTMLElement)) {
+                        preview = document.createElement('div');
+                        preview.className = 'settings-background-variant__preview';
+                        preview.setAttribute('data-bg-preview', String(fieldName));
+                        const button = document.createElement('button');
+                        button.type = 'button';
+                        button.className = 'settings-background-variant__preview-button';
+                        const image = document.createElement('img');
+                        image.alt = 'پیش‌نمایش رسانه انتخاب‌شده';
+                        image.className = String(fieldName).includes('_mobile_')
+                            ? 'settings-background-variant__preview--mobile'
+                            : 'settings-background-variant__preview--desktop';
+                        button.appendChild(image);
+                        preview.appendChild(button);
+
+                        const variant = input.closest('.settings-background-variant');
+                        const actions = variant?.querySelector('.settings-background-variant__actions');
+                        if (actions) {
+                            actions.after(preview);
+                        } else {
+                            (input.closest('.field') || input.parentElement)?.appendChild(preview);
+                        }
+                    }
+
+                    preview.hidden = false;
+                    const previewButton = preview.querySelector('button');
+                    const image = preview.querySelector('img');
+                    if (previewButton instanceof HTMLButtonElement) {
+                        previewButton.setAttribute('data-media-preview-src', String(streamUrl));
+                        previewButton.setAttribute('data-media-preview-type', 'image');
+                        previewButton.setAttribute('data-media-preview-label', 'پیش‌نمایش رسانه انتخاب‌شده');
+                    }
+                    if (image instanceof HTMLImageElement) {
+                        image.src = String(streamUrl);
+                    }
                 }
 
-                const preview = document.querySelector('[data-bg-preview="' + String(fieldName) + '"]');
-                if (preview instanceof HTMLElement && !input.value) {
-                    preview.hidden = true;
+                if (preview instanceof HTMLElement) {
+                    preview.hidden = !input.value;
                 }
 
                 if (!input.value) {
@@ -565,7 +431,7 @@
                 const data = event.data;
                 if (!data || data.type !== 'admin-media-picked') return;
                 if (!data.field || !data.mediaId) return;
-                setFieldValue(data.field, data.mediaId);
+                setFieldValue(data.field, data.mediaId, data.streamUrl || '');
                 closeModal();
             });
         })();

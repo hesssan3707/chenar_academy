@@ -68,6 +68,13 @@ class MediaController extends Controller
             ], 201);
         }
 
+        if ($request->boolean('picker')) {
+            return redirect()->route('admin.media.index', [
+                'picker' => 1,
+                'field' => (string) $request->query('field', ''),
+            ]);
+        }
+
         return redirect()->route('admin.media.show', $media->id);
     }
 

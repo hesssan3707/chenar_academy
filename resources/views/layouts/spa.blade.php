@@ -102,7 +102,11 @@
         data-bg-home="{{ (string) ($spaBackgrounds['home'] ?? '') }}"
         data-bg-videos="{{ (string) ($spaBackgrounds['videos'] ?? '') }}"
         data-bg-booklets="{{ (string) ($spaBackgrounds['booklets'] ?? '') }}"
-        data-bg-other="{{ (string) ($spaBackgrounds['other'] ?? '') }}">
+        data-bg-other="{{ (string) ($spaBackgrounds['other'] ?? '') }}"
+        data-bg-home-mobile="{{ (string) ($spaBackgrounds['home_mobile'] ?? '') }}"
+        data-bg-videos-mobile="{{ (string) ($spaBackgrounds['videos_mobile'] ?? '') }}"
+        data-bg-booklets-mobile="{{ (string) ($spaBackgrounds['booklets_mobile'] ?? '') }}"
+        data-bg-other-mobile="{{ (string) ($spaBackgrounds['other_mobile'] ?? '') }}">
         <div class="spa-background__layer" data-bg-layer="a"></div>
         <div class="spa-background__layer" data-bg-layer="b"></div>
     </div>

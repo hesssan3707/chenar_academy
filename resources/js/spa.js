@@ -124,10 +124,16 @@ function buildSpaBgCss(url) {
 }
 
 function getSpaBgUrlByGroup(bgEl, group) {
-    if (group === 'home') return bgEl.dataset.bgHome || '';
-    if (group === 'videos') return bgEl.dataset.bgVideos || '';
-    if (group === 'booklets') return bgEl.dataset.bgBooklets || '';
-    return bgEl.dataset.bgOther || '';
+    const isMobile = window.matchMedia('(max-width: 768px)').matches;
+    const desktop = group === 'home' ? bgEl.dataset.bgHome
+        : group === 'videos' ? bgEl.dataset.bgVideos
+            : group === 'booklets' ? bgEl.dataset.bgBooklets
+                : bgEl.dataset.bgOther;
+    const mobile = group === 'home' ? bgEl.dataset.bgHomeMobile
+        : group === 'videos' ? bgEl.dataset.bgVideosMobile
+            : group === 'booklets' ? bgEl.dataset.bgBookletsMobile
+                : bgEl.dataset.bgOtherMobile;
+    return (isMobile && mobile) || desktop || '';
 }
 
 function preloadSpaBgUrl(url) {
@@ -223,6 +229,21 @@ function setSpaBackgroundGroup(group, { direction = 'forward', animate = true } 
         bg.dataset.activeLayer = nextLayerKey;
         bg.dataset.activeGroup = normalizedGroup;
     }, 420);
+}
+
+function refreshSpaBackgroundForViewport() {
+    const bg = getSpaBgEl();
+    if (!bg || !bg.dataset.activeGroup || !bg.dataset.activeLayer) return;
+    const layers = getSpaBgLayers(bg);
+    const activeLayer = layers[bg.dataset.activeLayer];
+    if (activeLayer) activeLayer.style.backgroundImage = buildSpaBgCss(getSpaBgUrlByGroup(bg, bg.dataset.activeGroup));
+}
+
+const spaMobileViewport = window.matchMedia('(max-width: 768px)');
+if (typeof spaMobileViewport.addEventListener === 'function') {
+    spaMobileViewport.addEventListener('change', refreshSpaBackgroundForViewport);
+} else if (typeof spaMobileViewport.addListener === 'function') {
+    spaMobileViewport.addListener(refreshSpaBackgroundForViewport);
 }
 
 function updateSpaBackground() {
