@@ -45,7 +45,7 @@ class LoginController extends Controller
 
         if ($validated['action'] === 'login_password') {
             $request->validate([
-                'password' => ['required', 'string', 'min:6', 'max:120', 'regex:'.$this->passwordPolicyRegex()],
+                'password' => ['required', 'string', 'min:6', 'max:120', 'regex:/^[A-Za-z0-9]+$/'],
             ]);
 
             $user = User::query()->where('phone', $validated['phone'])->first();
@@ -130,7 +130,7 @@ class LoginController extends Controller
 
         if ($validated['action'] === 'login_password') {
             $request->validate([
-                'password' => ['required', 'string', 'min:6', 'max:120', 'regex:'.$this->passwordPolicyRegex()],
+                'password' => ['required', 'string', 'min:6', 'max:120', 'regex:/^[A-Za-z0-9]+$/'],
             ]);
 
             if (! $guard->attempt(['phone' => $validated['phone'], 'password' => $validated['password']], $request->boolean('remember'))) {

@@ -173,6 +173,64 @@ class OtpAuthTest extends TestCase
         ])->assertRedirect(route('panel.library.index'));
     }
 
+    public function test_login_accepts_passwords_with_only_letters_or_only_digits_and_keeps_length_and_character_rules(): void
+    {
+        $phone = '09120000016';
+        $letterPhone = '09120000017';
+
+        User::query()->create([
+            'name' => $phone,
+            'email' => $phone.'@chenar.local',
+            'phone' => $phone,
+            'phone_verified_at' => now(),
+            'password' => '123456',
+            'is_active' => true,
+        ]);
+
+        User::query()->create([
+            'name' => $letterPhone,
+            'email' => $letterPhone.'@chenar.local',
+            'phone' => $letterPhone,
+            'phone_verified_at' => now(),
+            'password' => 'abcdef',
+            'is_active' => true,
+        ]);
+
+        $this->post(route('login.store'), [
+            'action' => 'login_password',
+            'phone' => $phone,
+            'password' => '123456',
+        ])->assertRedirect(route('panel.library.index'));
+
+        auth()->logout();
+
+        $this->post(route('login.store'), [
+            'action' => 'login_password',
+            'phone' => $letterPhone,
+            'password' => 'abcdef',
+        ])->assertRedirect(route('panel.library.index'));
+
+        auth()->logout();
+
+        $this->postJson(route('login.store'), [
+            'action' => 'login_password',
+            'phone' => $phone,
+            'password' => '12345',
+        ])->assertStatus(422)->assertJsonValidationErrors(['password']);
+
+        $this->postJson(route('login.store'), [
+            'action' => 'login_password',
+            'phone' => $phone,
+            'password' => str_repeat('1', 121),
+        ])->assertStatus(422)->assertJsonValidationErrors(['password']);
+
+        $this->postJson(route('login.store'), [
+            'action' => 'login_password',
+            'phone' => $phone,
+            'password' => '123!56',
+        ])->assertStatus(422)->assertJsonValidationErrors(['password']);
+    }
+
     public function test_login_password_returns_json_redirect_for_ajax_requests(): void
     {
         $phone = '09120000012';

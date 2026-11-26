@@ -2235,7 +2235,11 @@ function initPasswordPolicyUi() {
             const policyRequired = passwordVisible && (passwordInput.required || loginRequiresPassword || (passwordInput.value || '').trim() !== '');
             const confirmationRequired = confirmationInput && confirmationVisible && (confirmationInput.required || (confirmationInput.value || '').trim() !== '');
 
-            const passwordState = policyRequired ? validatePasswordPolicy(passwordInput.value) : { valid: true, message: '' };
+            const passwordState = policyRequired
+                ? (loginRequiresPassword
+                    ? validateLoginPassword(passwordInput.value)
+                    : validatePasswordPolicy(passwordInput.value))
+                : { valid: true, message: '' };
             const confirmState = confirmationRequired
                 ? validatePasswordConfirmation(passwordInput.value, confirmationInput.value)
                 : { valid: true, message: '' };
@@ -2309,6 +2313,25 @@ function isInputVisible(input) {
     const style = window.getComputedStyle(input);
     if (style.display === 'none' || style.visibility === 'hidden') return false;
     return true;
+}
+
+function validateLoginPassword(rawValue) {
+    const value = String(rawValue || '');
+    if (value.length < 6) {
+        return {
+            valid: false,
+            message: 'رمز عبور باید حداقل ۶ کاراکتر باشد.',
+        };
+    }
+
+    if (!/^[A-Za-z0-9]+$/.test(value)) {
+        return {
+            valid: false,
+            message: 'رمز عبور فقط باید شامل حروف انگلیسی و اعداد باشد.',
+        };
+    }
+
+    return { valid: true, message: '' };
 }
 
 function validatePasswordPolicy(rawValue) {
