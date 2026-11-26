@@ -93,18 +93,11 @@
                         @enderror
                     </label>
 
-                    <label class="field">
-                        <span class="field__label">کاور</span>
-                        <input type="file" name="cover_image" accept="image/*">
-                        @if (($category?->coverMedia?->disk ?? null) === 'public' && ($category?->coverMedia?->path ?? null))
-                            <div class="mt-2">
-                                <img src="{{ Storage::disk('public')->url($category->coverMedia->path) }}" alt="{{ $category->title }}" style="width: 220px; height: 120px; object-fit: cover; border-radius: 10px;">
-                            </div>
-                        @endif
-                        @error('cover_image')
-                            <div class="field__error">{{ $message }}</div>
-                        @enderror
-                    </label>
+                    @include('admin.partials.cover-image-field', [
+                        'label' => 'کاور',
+                        'mediaId' => $category?->cover_media_id ?? null,
+                        'previewLabel' => 'پیش‌نمایش کاور دسته‌بندی',
+                    ])
 
                     <div class="grid admin-grid-2 admin-grid-2--flush">
                         <label class="field">

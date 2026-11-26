@@ -78,13 +78,11 @@
                     </div>
 
                     <div class="grid admin-grid-2 admin-grid-2--flush">
-                        <label class="field">
-                            <span class="field__label">کاور (تصویر)</span>
-                            <input type="file" name="cover_image" accept="image/*">
-                            @error('cover_image')
-                                <div class="field__error">{{ $message }}</div>
-                            @enderror
-                        </label>
+                        @include('admin.partials.cover-image-field', [
+                            'label' => 'کاور (تصویر)',
+                            'mediaId' => $booklet?->thumbnail_media_id ?? null,
+                            'previewLabel' => 'پیش‌نمایش کاور جزوه',
+                        ])
 
                         <label class="field">
                             <span class="field__label">فایل PDF جزوه</span>

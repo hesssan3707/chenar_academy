@@ -327,6 +327,7 @@ class CategoryController extends Controller
             ],
             'description' => ['nullable', 'string'],
             'cover_image' => ['nullable', 'file', 'image', 'max:5120'],
+            'remove_cover_image' => ['nullable', 'in:0,1'],
             'is_active' => ['nullable'],
             'sort_order' => ['nullable', 'integer', 'min:0', 'max:1000000'],
         ], [
@@ -341,6 +342,7 @@ class CategoryController extends Controller
         $slug = $category?->slug ?: $this->uniqueCategorySlug($type, $baseSlug);
 
         $coverMedia = $this->storeUploadedMedia($request->file('cover_image'), 'public', 'uploads/category-covers');
+        $removeCoverImage = $request->boolean('remove_cover_image');
 
         return [
             'type' => $type,
@@ -349,7 +351,7 @@ class CategoryController extends Controller
             'slug' => $slug,
             'icon_key' => $category?->icon_key,
             'description' => isset($validated['description']) && $validated['description'] !== '' ? (string) $validated['description'] : null,
-            'cover_media_id' => $coverMedia?->id ?? (int) ($category?->cover_media_id ?? 0) ?: null,
+            'cover_media_id' => $coverMedia?->id ?? ($removeCoverImage ? null : ((int) ($category?->cover_media_id ?? 0) ?: null)),
             'is_active' => $request->boolean('is_active'),
             'sort_order' => ($validated['sort_order'] ?? null) !== null ? (int) $validated['sort_order'] : 0,
         ];

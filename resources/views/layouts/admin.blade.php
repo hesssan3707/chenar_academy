@@ -12,6 +12,34 @@
         <link href="https://fonts.bunny.net/css?family=vazirmatn:400,500,600,700&display=swap" rel="stylesheet" />
 
         @vite(['resources/css/app.css', 'resources/css/admin.css', 'resources/js/app.js'])
+        <style>
+            html[data-theme='admin'] .toast {
+                background: #0f172a;
+                color: #f8fafc;
+                border-width: 1.5px;
+                border-color: rgba(148, 163, 184, 0.35);
+                box-shadow: 0 16px 36px rgba(15, 23, 42, 0.24);
+            }
+            html[data-theme='admin'] .toast__title {
+                color: #ffffff;
+            }
+            html[data-theme='admin'] .toast__message {
+                color: rgba(241, 245, 249, 0.9);
+            }
+            html[data-theme='admin'] .toast--success {
+                background: linear-gradient(135deg, #065f46, #047857);
+                border-color: #34d399;
+            }
+            html[data-theme='admin'] .toast--warning {
+                background: linear-gradient(135deg, #92400e, #b45309);
+                border-color: #fbbf24;
+            }
+            html[data-theme='admin'] .toast--danger,
+            html[data-theme='admin'] .toast--error {
+                background: linear-gradient(135deg, #9f1239, #be123c);
+                border-color: #fb7185;
+            }
+        </style>
     </head>
     <body>
         <input class="admin-nav-toggle" type="checkbox" id="admin-nav-toggle">
@@ -170,10 +198,17 @@
                     @if ($adminToast || $adminFormErrors !== [])
                         <div class="admin-flash-stack">
                             @if ($adminToast)
-                                <div class="admin-flash admin-flash--{{ $adminToast['type'] ?? 'success' }}" role="status" aria-live="polite">
-                                    <div class="admin-flash__title">{{ $adminToast['title'] ?? 'پیام' }}</div>
-                                    @if (! empty($adminToast['message']))
-                                        <div class="admin-flash__message">{{ $adminToast['message'] }}</div>
+                                @php($adminToastType = (string) ($adminToast['type'] ?? 'success'))
+                                @php($adminToastMessage = trim((string) ($adminToast['message'] ?? '')))
+                                @php($adminToastTitle = trim((string) ($adminToast['title'] ?? '')))
+                                <div class="admin-flash admin-flash--{{ $adminToastType }}" role="status" aria-live="polite">
+                                    @if ($adminToastType === 'success' && $adminToastMessage !== '')
+                                        <div class="admin-flash__title">{{ $adminToastMessage }}</div>
+                                    @else
+                                        <div class="admin-flash__title">{{ $adminToastTitle !== '' ? $adminToastTitle : 'پیام' }}</div>
+                                        @if ($adminToastMessage !== '')
+                                            <div class="admin-flash__message">{{ $adminToastMessage }}</div>
+                                        @endif
                                     @endif
                                 </div>
                             @endif
@@ -233,6 +268,54 @@
 
         <script type="application/json" data-flashes>
             @json(['toast' => session('toast'), 'otp_sent' => session('otp_sent'), 'errors' => $errors->all()])
+        </script>
+        <script>
+            if (!window.__adminRemoveMediaBound) {
+                window.__adminRemoveMediaBound = true;
+                document.addEventListener('click', (event) => {
+                    const target = event.target;
+                    if (!(target instanceof Element)) return;
+
+                    const removeBtn = target.closest('[data-remove-media-btn]');
+                    if (removeBtn) {
+                        const container = removeBtn.closest('[data-remove-media-field]');
+                        if (!container) return;
+                        const input = container.querySelector('[data-remove-media-input]');
+                        const preview = container.querySelector('[data-remove-media-preview]');
+                        const notice = container.querySelector('[data-remove-media-notice]');
+                        const fileInput = container.querySelector('[data-remove-media-file]');
+                        if (input instanceof HTMLInputElement) input.value = '1';
+                        if (preview instanceof HTMLElement) preview.hidden = true;
+                        if (notice instanceof HTMLElement) notice.hidden = false;
+                        if (fileInput instanceof HTMLInputElement) fileInput.value = '';
+                        return;
+                    }
+
+                    const undoBtn = target.closest('[data-remove-media-undo]');
+                    if (undoBtn) {
+                        const container = undoBtn.closest('[data-remove-media-field]');
+                        if (!container) return;
+                        const input = container.querySelector('[data-remove-media-input]');
+                        const preview = container.querySelector('[data-remove-media-preview]');
+                        const notice = container.querySelector('[data-remove-media-notice]');
+                        if (input instanceof HTMLInputElement) input.value = '0';
+                        if (preview instanceof HTMLElement) preview.hidden = false;
+                        if (notice instanceof HTMLElement) notice.hidden = true;
+                    }
+                });
+
+                document.addEventListener('change', (event) => {
+                    const target = event.target;
+                    if (!(target instanceof HTMLInputElement) || !target.matches('[data-remove-media-file]')) return;
+                    if (!target.files || target.files.length === 0) return;
+                    const container = target.closest('[data-remove-media-field]');
+                    if (!container) return;
+                    const input = container.querySelector('[data-remove-media-input]');
+                    const notice = container.querySelector('[data-remove-media-notice]');
+                    if (input instanceof HTMLInputElement) input.value = '0';
+                    if (notice instanceof HTMLElement) notice.hidden = true;
+                });
+            }
         </script>
     </body>
 </html>

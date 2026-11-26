@@ -597,7 +597,19 @@ html[data-theme='sand'] .toast {
 }
 
 html[data-theme='admin'] .toast {
-    background: rgba(255, 255, 255, 0.96);
+    background: #0f172a;
+    color: #f8fafc;
+    border-width: 1.5px;
+    border-color: rgba(148, 163, 184, 0.35);
+    box-shadow: 0 16px 36px rgba(15, 23, 42, 0.24);
+}
+
+html[data-theme='admin'] .toast__title {
+    color: #ffffff;
+}
+
+html[data-theme='admin'] .toast__message {
+    color: rgba(241, 245, 249, 0.9);
 }
 
 .toast__title {
@@ -617,8 +629,25 @@ html[data-theme='admin'] .toast {
     border-color: rgba(251, 191, 36, 0.28);
 }
 
-.toast--danger {
+.toast--danger,
+.toast--error {
     border-color: rgba(251, 113, 133, 0.28);
+}
+
+html[data-theme='admin'] .toast--success {
+    background: linear-gradient(135deg, #065f46, #047857);
+    border-color: #34d399;
+}
+
+html[data-theme='admin'] .toast--warning {
+    background: linear-gradient(135deg, #92400e, #b45309);
+    border-color: #fbbf24;
+}
+
+html[data-theme='admin'] .toast--danger,
+html[data-theme='admin'] .toast--error {
+    background: linear-gradient(135deg, #9f1239, #be123c);
+    border-color: #fb7185;
 }
 
 .modal {

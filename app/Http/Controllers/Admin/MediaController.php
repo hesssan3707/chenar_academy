@@ -4,9 +4,11 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Media;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
@@ -19,6 +21,7 @@ class MediaController extends Controller
         return view('admin.media.index', [
             'title' => 'رسانه‌ها',
             'mediaItems' => $mediaItems,
+            'isPicker' => $request->boolean('picker'),
         ]);
     }
 
@@ -32,7 +35,7 @@ class MediaController extends Controller
         ]);
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request): RedirectResponse|JsonResponse
     {
         $validated = $request->validate([
             'disk' => ['required', 'string', Rule::in(['public', 'local'])],
@@ -43,6 +46,27 @@ class MediaController extends Controller
         $file = $request->file('file');
 
         $media = $this->storeUploadedMedia($file, $disk, 'media');
+
+        if ($request->expectsJson()) {
+            $mime = strtolower((string) ($media->mime_type ?? ''));
+
+            return response()->json([
+                'message' => 'رسانه با موفقیت آپلود شد.',
+                'media' => [
+                    'id' => $media->id,
+                    'disk' => $media->disk,
+                    'original_name' => $media->original_name ?: $media->path,
+                    'mime_type' => $media->mime_type,
+                    'is_image' => $mime !== '' && str_starts_with($mime, 'image/'),
+                    'is_public' => (string) $media->disk === 'public',
+                    'size' => $media->size,
+                    'formatted_size' => $media->formattedSize(),
+                    'stream_url' => route('admin.media.stream', $media->id),
+                    'destroy_url' => route('admin.media.destroy', $media->id),
+                    'show_url' => route('admin.media.show', $media->id),
+                ],
+            ], 201);
+        }
 
         return redirect()->route('admin.media.show', $media->id);
     }
@@ -160,12 +184,35 @@ class MediaController extends Controller
         return redirect()->route('admin.media.edit', $mediaModel->id);
     }
 
-    public function destroy(int $media): RedirectResponse
+    public function destroy(Request $request, int $media): RedirectResponse|JsonResponse
     {
         $mediaModel = Media::query()->findOrFail($media);
+
+        $diskName = (string) ($mediaModel->disk ?? '');
+        $path = ltrim(str_replace('\\', '/', (string) ($mediaModel->path ?? '')), '/');
+        if ($diskName !== '' && $path !== '' && ! str_contains($path, '..')) {
+            try {
+                Storage::disk($diskName)->delete($path);
+            } catch (\Throwable) {
+                // Continue deleting database record even if disk/file is already missing
+            }
+        }
+
         $mediaModel->delete();
 
-        return redirect()->route('admin.media.index');
+        if ($request->expectsJson()) {
+            return response()->json([
+                'deleted' => true,
+                'id' => $media,
+                'message' => 'رسانه با موفقیت حذف شد.',
+            ]);
+        }
+
+        return redirect()->route('admin.media.index')->with('toast', [
+            'type' => 'success',
+            'title' => 'حذف موفق',
+            'message' => 'رسانه با موفقیت حذف شد.',
+        ]);
     }
 
     private function storeUploadedMedia(?UploadedFile $file, string $disk, string $directory): Media

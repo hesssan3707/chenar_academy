@@ -95,6 +95,8 @@ class PostController extends Controller
         if (($validated['cover_image'] ?? null) instanceof UploadedFile) {
             $media = $this->storeUploadedMedia($validated['cover_image'], 'public', 'media/post-covers');
             $coverMediaId = $media->id;
+        } elseif ($validated['remove_cover_image']) {
+            $coverMediaId = null;
         }
 
         $post->forceFill([
@@ -127,6 +129,7 @@ class PostController extends Controller
             'status' => ['required', 'string', Rule::in($statusValues)],
             'published_at' => ['nullable', 'string', 'max:32'],
             'cover_image' => ['nullable', 'file', 'image', 'max:5120'],
+            'remove_cover_image' => ['nullable', 'in:0,1'],
         ];
 
         $validated = $request->validate($rules);
@@ -145,6 +148,7 @@ class PostController extends Controller
             'status' => (string) $validated['status'],
             'published_at' => $this->parseDateTimeOrFail('published_at', $validated['published_at'] ?? null),
             'cover_image' => $validated['cover_image'] ?? null,
+            'remove_cover_image' => $request->boolean('remove_cover_image'),
         ];
     }
 

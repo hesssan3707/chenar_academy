@@ -1,18 +1,18 @@
-@extends('layouts.admin')
+@extends(($isPicker ?? request()->boolean('picker')) ? 'layouts.admin-embed' : 'layouts.admin')
 
 @section('title', $title ?? 'رسانه‌ها')
 
 @section('content')
     <section class="section">
         <div class="container">
-            @php($isPicker = request()->boolean('picker'))
+            @php($isPicker = $isPicker ?? request()->boolean('picker'))
             @php($pickerField = (string) request('field', ''))
 
             <div class="admin-page-header">
                 <div class="admin-page-header__titles">
                     <h1 class="page-title">{{ $title ?? 'رسانه‌ها' }}</h1>
                     <p class="page-subtitle">
-                        {{ $isPicker ? 'برای انتخاب، روی یک تصویر کلیک کنید.' : 'مدیریت فایل‌های رسانه' }}
+                        {{ $isPicker ? 'برای انتخاب، روی یک تصویر کلیک کنید یا تصویر جدید آپلود نمایید.' : 'مدیریت فایل‌های رسانه' }}
                     </p>
                 </div>
                 <div class="admin-page-header__actions">
@@ -22,14 +22,30 @@
                 </div>
             </div>
 
+            @if ($isPicker)
+                <div class="panel" style="margin-bottom: 18px;">
+                    <form method="post" action="{{ route('admin.media.store') }}" enctype="multipart/form-data" data-picker-upload-form class="cluster" style="gap: 12px; align-items: flex-end; flex-wrap: wrap;">
+                        @csrf
+                        <input type="hidden" name="disk" value="public">
+                        <label class="field" style="flex: 1 1 240px; margin: 0;">
+                            <span class="field__label">آپلود تصویر جدید</span>
+                            <input type="file" name="file" accept="image/*" required>
+                        </label>
+                        <button class="btn btn--primary" type="submit" data-picker-upload-submit>آپلود</button>
+                    </form>
+                </div>
+            @endif
+
             @php($mediaItems = $mediaItems ?? null)
 
             @if (! $mediaItems || $mediaItems->isEmpty())
-                <div class="panel max-w-md">
+                <div class="panel max-w-md" data-media-empty>
                     <p class="page-subtitle">هنوز رسانه‌ای ثبت نشده است.</p>
                 </div>
-            @else
-                <div class="media-grid">
+            @endif
+
+            <div class="media-grid" data-media-grid @if (! $mediaItems || $mediaItems->isEmpty()) hidden @endif>
+                @if ($mediaItems)
                     @foreach ($mediaItems as $media)
                         @php($mime = strtolower((string) ($media->mime_type ?? '')))
                         @php($isImage = $mime !== '' && str_starts_with($mime, 'image/'))
@@ -37,7 +53,7 @@
                         @php($canPreview = (string) ($media->path ?? '') !== '')
                         @php($url = $canPreview ? route('admin.media.stream', $media->id) : null)
 
-                        <div class="media-item panel">
+                        <div class="media-item panel" data-media-item="{{ $media->id }}">
                             <a class="media-item__thumb"
                                 href="{{ $isPicker ? '#' : route('admin.media.show', $media->id) }}"
                                 @if ($isPicker)
@@ -61,19 +77,23 @@
 
                             <div class="media-item__meta">
                                 <div class="media-item__name">
-                                    <a class="link" href="{{ route('admin.media.show', $media->id) }}">
-                                        {{ $media->original_name ?: $media->path }}
-                                    </a>
+                                    @if ($isPicker)
+                                        <span>{{ $media->original_name ?: $media->path }}</span>
+                                    @else
+                                        <a class="link" href="{{ route('admin.media.show', $media->id) }}">
+                                            {{ $media->original_name ?: $media->path }}
+                                        </a>
+                                    @endif
                                 </div>
                                 <div class="media-item__sub">
                                     <span class="badge">{{ $media->disk }}</span>
                                     @if (($media->size ?? null) !== null)
-                                        <span class="badge">{{ number_format((int) $media->size) }}</span>
+                                        <span class="badge" dir="ltr">{{ $media->formattedSize() }}</span>
                                     @endif
                                 </div>
                             </div>
 
-                            <div class="media-item__actions">
+                            <div class="media-item__actions" style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
                                 @if ($isPicker)
                                     @if ($isImage && $isPublic)
                                         <button class="btn btn--primary btn--sm" type="button"
@@ -82,18 +102,18 @@
                                     @else
                                         <span class="badge">{{ $isImage ? 'فقط public' : 'فقط تصویر' }}</span>
                                     @endif
-                                @else
-                                    <form method="post" action="{{ route('admin.media.destroy', $media->id) }}" data-confirm="1">
-                                        @csrf
-                                        @method('delete')
-                                        <button class="btn btn--ghost btn--sm" type="submit">حذف</button>
-                                    </form>
                                 @endif
+
+                                <button class="btn btn--danger btn--sm" type="button"
+                                    data-media-delete="{{ route('admin.media.destroy', $media->id) }}"
+                                    data-media-id="{{ $media->id }}">حذف</button>
                             </div>
                         </div>
                     @endforeach
-                </div>
+                @endif
+            </div>
 
+            @if ($mediaItems && $mediaItems->isNotEmpty())
                 <div class="admin-pagination">
                     {{ $mediaItems->links() }}
                 </div>
@@ -101,40 +121,220 @@
         </div>
     </section>
 
-    @if ($isPicker)
-        <script>
-            (function() {
-                const sendPick = (mediaId, field) => {
-                    if (!mediaId || !field) return;
+    <script>
+        (function() {
+            const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+            const isPicker = {{ $isPicker ? 'true' : 'false' }};
+            const pickerField = @json($pickerField);
+            const grid = document.querySelector('[data-media-grid]');
+            const emptyBox = document.querySelector('[data-media-empty]');
+
+            const notify = (type, message) => {
+                if (typeof window.showToast === 'function') {
+                    window.showToast({ type, message });
+                }
+            };
+
+            const confirmAction = (message, onConfirm) => {
+                if (typeof window.adminConfirm === 'function') {
+                    window.adminConfirm({
+                        title: 'حذف رسانه',
+                        message,
+                        onConfirm,
+                    });
+                } else if (window.confirm(message)) {
+                    onConfirm();
+                }
+            };
+
+            const sendPick = (mediaId, field) => {
+                if (!mediaId || !field) return;
+                try {
+                    window.parent.postMessage({
+                        type: 'admin-media-picked',
+                        mediaId: String(mediaId),
+                        field: String(field),
+                    }, window.location.origin);
+                } catch (e) {}
+            };
+
+            const syncEmptyState = () => {
+                if (!grid) return;
+                const hasItems = grid.querySelectorAll('[data-media-item]').length > 0;
+                grid.hidden = !hasItems;
+                if (emptyBox instanceof HTMLElement) {
+                    emptyBox.hidden = hasItems;
+                }
+            };
+
+            document.addEventListener('click', (event) => {
+                const target = event.target;
+                if (!(target instanceof Element)) return;
+
+                const selectBtn = target.closest('[data-picker-select]');
+                if (selectBtn) {
+                    sendPick(selectBtn.getAttribute('data-picker-select'), selectBtn.getAttribute('data-picker-field'));
+                    return;
+                }
+
+                const thumbLink = target.closest('[data-picker-media-id]');
+                if (thumbLink) {
+                    event.preventDefault();
+                    const isImage = thumbLink.getAttribute('data-picker-is-image') === '1';
+                    const isPublic = thumbLink.getAttribute('data-picker-is-public') === '1';
+                    if (!isImage || !isPublic) return;
+                    sendPick(thumbLink.getAttribute('data-picker-media-id'), thumbLink.getAttribute('data-picker-field'));
+                    return;
+                }
+
+                const deleteBtn = target.closest('[data-media-delete]');
+                if (deleteBtn) {
+                    const url = deleteBtn.getAttribute('data-media-delete');
+                    const item = deleteBtn.closest('[data-media-item]');
+                    if (!url || !item) return;
+
+                    confirmAction('آیا از حذف این رسانه و فایل آن مطمئن هستید؟ این عملیات قابل بازگشت نیست.', async () => {
+                        deleteBtn.setAttribute('disabled', 'disabled');
+                        try {
+                            const response = await fetch(url, {
+                                method: 'DELETE',
+                                headers: {
+                                    'Accept': 'application/json',
+                                    'X-CSRF-TOKEN': csrfToken,
+                                    'X-Requested-With': 'XMLHttpRequest',
+                                },
+                            });
+                            const data = await response.json().catch(() => ({}));
+                            if (!response.ok) {
+                                notify('danger', data.message || 'حذف رسانه با خطا مواجه شد.');
+                                deleteBtn.removeAttribute('disabled');
+                                return;
+                            }
+                            item.remove();
+                            syncEmptyState();
+                            notify('success', data.message || 'رسانه با موفقیت حذف شد.');
+                        } catch (err) {
+                            notify('danger', 'خطا در ارتباط با سرور.');
+                            deleteBtn.removeAttribute('disabled');
+                        }
+                    });
+                }
+            });
+
+            const uploadForm = document.querySelector('[data-picker-upload-form]');
+            if (uploadForm instanceof HTMLFormElement && isPicker) {
+                uploadForm.addEventListener('submit', async (event) => {
+                    event.preventDefault();
+                    const submitBtn = uploadForm.querySelector('[data-picker-upload-submit]');
+                    const fileInput = uploadForm.querySelector('input[type="file"]');
+                    if (!(fileInput instanceof HTMLInputElement) || !fileInput.files || fileInput.files.length === 0) {
+                        return;
+                    }
+
+                    if (submitBtn) submitBtn.setAttribute('disabled', 'disabled');
+
                     try {
-                        window.parent.postMessage({
-                            type: 'admin-media-picked',
-                            mediaId: String(mediaId),
-                            field: String(field),
-                        }, window.location.origin);
-                    } catch (e) {}
-                };
+                        const formData = new FormData(uploadForm);
+                        const response = await fetch(uploadForm.action, {
+                            method: 'POST',
+                            body: formData,
+                            headers: {
+                                'Accept': 'application/json',
+                                'X-CSRF-TOKEN': csrfToken,
+                                'X-Requested-With': 'XMLHttpRequest',
+                            },
+                        });
+                        const data = await response.json().catch(() => ({}));
+                        if (!response.ok || !data.media) {
+                            const firstError = data.errors ? Object.values(data.errors).flat()[0] : null;
+                            notify('danger', firstError || data.message || 'آپلود رسانه با خطا مواجه شد.');
+                            return;
+                        }
 
-                document.querySelectorAll('[data-picker-select]').forEach((btn) => {
-                    btn.addEventListener('click', () => {
-                        const mediaId = btn.getAttribute('data-picker-select');
-                        const field = btn.getAttribute('data-picker-field');
-                        sendPick(mediaId, field);
-                    });
-                });
+                        const m = data.media;
+                        if (grid) {
+                            const card = document.createElement('div');
+                            card.className = 'media-item panel';
+                            card.setAttribute('data-media-item', String(m.id));
 
-                document.querySelectorAll('[data-picker-media-id]').forEach((a) => {
-                    a.addEventListener('click', (e) => {
-                        e.preventDefault();
-                        const mediaId = a.getAttribute('data-picker-media-id');
-                        const field = a.getAttribute('data-picker-field');
-                        const isImage = a.getAttribute('data-picker-is-image') === '1';
-                        const isPublic = a.getAttribute('data-picker-is-public') === '1';
-                        if (!isImage || !isPublic) return;
-                        sendPick(mediaId, field);
-                    });
+                            const thumb = document.createElement('a');
+                            thumb.className = 'media-item__thumb';
+                            thumb.href = '#';
+                            thumb.setAttribute('data-picker-media-id', String(m.id));
+                            thumb.setAttribute('data-picker-field', pickerField);
+                            thumb.setAttribute('data-picker-is-image', m.is_image ? '1' : '0');
+                            thumb.setAttribute('data-picker-is-public', m.is_public ? '1' : '0');
+                            if (m.is_image && m.stream_url) {
+                                const img = document.createElement('img');
+                                img.src = m.stream_url;
+                                img.alt = '';
+                                img.loading = 'lazy';
+                                thumb.appendChild(img);
+                            }
+
+                            const meta = document.createElement('div');
+                            meta.className = 'media-item__meta';
+                            const nameDiv = document.createElement('div');
+                            nameDiv.className = 'media-item__name';
+                            const nameSpan = document.createElement('span');
+                            nameSpan.textContent = m.original_name || '';
+                            nameDiv.appendChild(nameSpan);
+
+                            const subDiv = document.createElement('div');
+                            subDiv.className = 'media-item__sub';
+                            const diskBadge = document.createElement('span');
+                            diskBadge.className = 'badge';
+                            diskBadge.textContent = m.disk || 'public';
+                            subDiv.appendChild(diskBadge);
+                            if (m.formatted_size) {
+                                const sizeBadge = document.createElement('span');
+                                sizeBadge.className = 'badge';
+                                sizeBadge.dir = 'ltr';
+                                sizeBadge.textContent = m.formatted_size;
+                                subDiv.appendChild(sizeBadge);
+                            }
+
+                            meta.appendChild(nameDiv);
+                            meta.appendChild(subDiv);
+
+                            const actions = document.createElement('div');
+                            actions.className = 'media-item__actions';
+                            actions.style.cssText = 'display: flex; gap: 6px; align-items: center; flex-wrap: wrap;';
+
+                            if (m.is_image && m.is_public) {
+                                const selectBtn = document.createElement('button');
+                                selectBtn.className = 'btn btn--primary btn--sm';
+                                selectBtn.type = 'button';
+                                selectBtn.setAttribute('data-picker-select', String(m.id));
+                                selectBtn.setAttribute('data-picker-field', pickerField);
+                                selectBtn.textContent = 'انتخاب';
+                                actions.appendChild(selectBtn);
+                            }
+
+                            const deleteBtn = document.createElement('button');
+                            deleteBtn.className = 'btn btn--danger btn--sm';
+                            deleteBtn.type = 'button';
+                            deleteBtn.setAttribute('data-media-delete', m.destroy_url);
+                            deleteBtn.setAttribute('data-media-id', String(m.id));
+                            deleteBtn.textContent = 'حذف';
+                            actions.appendChild(deleteBtn);
+
+                            card.appendChild(thumb);
+                            card.appendChild(meta);
+                            card.appendChild(actions);
+                            grid.prepend(card);
+                            syncEmptyState();
+                        }
+
+                        uploadForm.reset();
+                        notify('success', data.message || 'رسانه با موفقیت آپلود شد.');
+                    } catch (err) {
+                        notify('danger', 'خطا در ارتباط با سرور.');
+                    } finally {
+                        if (submitBtn) submitBtn.removeAttribute('disabled');
+                    }
                 });
-            })();
-        </script>
-    @endif
+            }
+        })();
+    </script>
 @endsection

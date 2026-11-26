@@ -165,7 +165,8 @@ class VideoController extends Controller
             'discount_value' => $validated['discount_value'],
             'currency' => $this->commerceCurrency(),
             'published_at' => $validated['published_at'],
-            'thumbnail_media_id' => $validated['thumbnail_media_id'] ?? $product->thumbnail_media_id,
+            'thumbnail_media_id' => $validated['thumbnail_media_id']
+                ?? ($validated['remove_cover_image'] ? null : $product->thumbnail_media_id),
             'institution_category_id' => $validated['institution_category_id'],
         ])->save();
 
@@ -311,6 +312,7 @@ class VideoController extends Controller
             'discount_value' => ($validated['discount_value'] ?? null) !== null && (string) $validated['discount_value'] !== '' ? (int) $validated['discount_value'] : null,
             'published_at' => $status === 'published' ? $publishedAt : null,
             'thumbnail_media_id' => $thumbnailMedia?->id,
+            'remove_cover_image' => $request->boolean('remove_cover_image'),
             'preview_media_id' => $previewMedia?->id,
             'media_id' => $fullMedia?->id,
             'video_url' => $videoUrl,

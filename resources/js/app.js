@@ -2726,3 +2726,51 @@ document.addEventListener('DOMContentLoaded', () => {
 
 // Expose toast to window so it can be used elsewhere
 window.showToast = showToast;
+
+if (!window.__adminRemoveMediaBound) {
+    window.__adminRemoveMediaBound = true;
+
+    document.addEventListener('click', (event) => {
+        const target = event.target;
+        if (!(target instanceof Element)) return;
+
+        const removeBtn = target.closest('[data-remove-media-btn]');
+        if (removeBtn) {
+            const container = removeBtn.closest('[data-remove-media-field]');
+            if (!container) return;
+            const input = container.querySelector('[data-remove-media-input]');
+            const preview = container.querySelector('[data-remove-media-preview]');
+            const notice = container.querySelector('[data-remove-media-notice]');
+            const fileInput = container.querySelector('[data-remove-media-file]');
+            if (input instanceof HTMLInputElement) input.value = '1';
+            if (preview instanceof HTMLElement) preview.hidden = true;
+            if (notice instanceof HTMLElement) notice.hidden = false;
+            if (fileInput instanceof HTMLInputElement) fileInput.value = '';
+            return;
+        }
+
+        const undoBtn = target.closest('[data-remove-media-undo]');
+        if (undoBtn) {
+            const container = undoBtn.closest('[data-remove-media-field]');
+            if (!container) return;
+            const input = container.querySelector('[data-remove-media-input]');
+            const preview = container.querySelector('[data-remove-media-preview]');
+            const notice = container.querySelector('[data-remove-media-notice]');
+            if (input instanceof HTMLInputElement) input.value = '0';
+            if (preview instanceof HTMLElement) preview.hidden = false;
+            if (notice instanceof HTMLElement) notice.hidden = true;
+        }
+    });
+
+    document.addEventListener('change', (event) => {
+        const target = event.target;
+        if (!(target instanceof HTMLInputElement) || !target.matches('[data-remove-media-file]')) return;
+        if (!target.files || target.files.length === 0) return;
+        const container = target.closest('[data-remove-media-field]');
+        if (!container) return;
+        const input = container.querySelector('[data-remove-media-input]');
+        const notice = container.querySelector('[data-remove-media-notice]');
+        if (input instanceof HTMLInputElement) input.value = '0';
+        if (notice instanceof HTMLElement) notice.hidden = true;
+    });
+}

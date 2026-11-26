@@ -64,7 +64,7 @@
                                         data-clear-media-picker="logo_media_id">پاک کردن</button>
                                 </div>
                                 @if (! empty($logoPreviewUrl))
-                                    <div class="field__hint">
+                                    <div class="field__hint" data-bg-preview="logo_media_id">
                                         <button type="button"
                                             style="all: unset; cursor: zoom-in; display: inline-block;"
                                             data-media-preview-src="{{ $logoPreviewUrl }}"
@@ -263,7 +263,7 @@
                                         data-clear-media-picker="background_default_media_id">پاک کردن</button>
                                 </div>
                                 @if (! empty($backgroundDefaultPreviewUrl))
-                                    <div class="field__hint">
+                                    <div class="field__hint" data-bg-preview="background_default_media_id">
                                         <button type="button"
                                             style="all: unset; cursor: zoom-in; display: inline-block;"
                                             data-media-preview-src="{{ $backgroundDefaultPreviewUrl }}"
@@ -296,7 +296,7 @@
                                         data-clear-media-picker="background_home_media_id">پاک کردن</button>
                                 </div>
                                 @if (! empty($backgroundHomePreviewUrl))
-                                    <div class="field__hint">
+                                    <div class="field__hint" data-bg-preview="background_home_media_id">
                                         <button type="button"
                                             style="all: unset; cursor: zoom-in; display: inline-block;"
                                             data-media-preview-src="{{ $backgroundHomePreviewUrl }}"
@@ -329,7 +329,7 @@
                                         data-clear-media-picker="background_videos_media_id">پاک کردن</button>
                                 </div>
                                 @if (! empty($backgroundVideosPreviewUrl))
-                                    <div class="field__hint">
+                                    <div class="field__hint" data-bg-preview="background_videos_media_id">
                                         <button type="button"
                                             style="all: unset; cursor: zoom-in; display: inline-block;"
                                             data-media-preview-src="{{ $backgroundVideosPreviewUrl }}"
@@ -362,7 +362,7 @@
                                         data-clear-media-picker="background_booklets_media_id">پاک کردن</button>
                                 </div>
                                 @if (! empty($backgroundBookletsPreviewUrl))
-                                    <div class="field__hint">
+                                    <div class="field__hint" data-bg-preview="background_booklets_media_id">
                                         <button type="button"
                                             style="all: unset; cursor: zoom-in; display: inline-block;"
                                             data-media-preview-src="{{ $backgroundBookletsPreviewUrl }}"
@@ -395,7 +395,7 @@
                                         data-clear-media-picker="background_other_media_id">پاک کردن</button>
                                 </div>
                                 @if (! empty($backgroundOtherPreviewUrl))
-                                    <div class="field__hint">
+                                    <div class="field__hint" data-bg-preview="background_other_media_id">
                                         <button type="button"
                                             style="all: unset; cursor: zoom-in; display: inline-block;"
                                             data-media-preview-src="{{ $backgroundOtherPreviewUrl }}"
@@ -524,6 +524,19 @@
                 const text = document.querySelector('[data-bg-id-text="' + String(fieldName) + '"]');
                 if (text) {
                     text.textContent = input.value ? input.value : '—';
+                }
+
+                const preview = document.querySelector('[data-bg-preview="' + String(fieldName) + '"]');
+                if (preview instanceof HTMLElement && !input.value) {
+                    preview.hidden = true;
+                }
+
+                if (!input.value) {
+                    const fileFieldName = String(fieldName).replace(/_media_id$/, '_file');
+                    const fileInput = document.querySelector('input[name="' + fileFieldName + '"]');
+                    if (fileInput instanceof HTMLInputElement) {
+                        fileInput.value = '';
+                    }
                 }
             };
 
