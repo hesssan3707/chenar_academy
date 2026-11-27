@@ -274,22 +274,27 @@ function initAdminContactMessagesUi() {
         }
     });
 
-    document.addEventListener('submit', async (event) => {
-        const form = event.target;
-        if (!(form instanceof HTMLFormElement) || !form.matches('[data-contact-message-flag-form]')) return;
+    document.addEventListener('click', async (event) => {
+        const target = event.target;
+        if (!(target instanceof Element)) return;
+        const button = target.closest('[data-contact-message-flag]');
+        if (!(button instanceof HTMLButtonElement)) return;
 
         event.preventDefault();
-        if (form.dataset.flagSubmitting === '1') return;
+        event.stopImmediatePropagation();
 
-        const button = form.querySelector('[data-contact-message-flag]');
-        const input = form.querySelector('input[name="is_flagged"]');
-        if (!(button instanceof HTMLButtonElement) || !(input instanceof HTMLInputElement)) return;
+        const control = button.closest('[data-contact-message-flag-control]');
+        if (!(control instanceof HTMLElement)) return;
+        if (control.dataset.flagSubmitting === '1') return;
 
-        form.dataset.flagSubmitting = '1';
+        const input = control.querySelector('input[name="is_flagged"]');
+        if (!(input instanceof HTMLInputElement)) return;
+
+        control.dataset.flagSubmitting = '1';
         button.disabled = true;
         button.setAttribute('aria-busy', 'true');
         try {
-            const result = await sendPatch(form.action, { is_flagged: input.value === '1' });
+            const result = await sendPatch(control.dataset.action || '', { is_flagged: input.value === '1' });
             if (result && typeof result.is_flagged === 'boolean') {
                 const isFlagged = result.is_flagged;
                 button.dataset.isFlagged = isFlagged ? '1' : '0';
@@ -330,11 +335,11 @@ function initAdminContactMessagesUi() {
                 }
             }
         } finally {
-            delete form.dataset.flagSubmitting;
+            delete control.dataset.flagSubmitting;
             button.disabled = false;
             button.removeAttribute('aria-busy');
         }
-    });
+    }, true);
 }
 
 function initAdminBulkDiscountUi() {

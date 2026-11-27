@@ -96,7 +96,8 @@
 
                     <label class="field">
                         <span class="field__label">لینک ویدیو (URL)</span>
-                        <input type="url" name="video_url" dir="ltr" value="{{ old('video_url', (string) ($video->video_url ?? '')) }}">
+                        <input type="text" name="video_url" dir="ltr" placeholder="لینک مستقیم MP4 یا کد iframe پلیر" value="{{ old('video_url', (string) ($video->video_url ?? '')) }}">
+                        <span class="field__hint">لینک مستقیم MP4 یا تگ iframe پلیر را وارد کنید (مثلاً با &lt;iframe شروع شود). برای آروان‌واد، تگ iframe بخش Embed را کپی کنید؛ کدهای style/div را وارد نکنید.</span>
                         @error('video_url')
                             <div class="field__error">{{ $message }}</div>
                         @enderror

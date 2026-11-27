@@ -76,13 +76,11 @@
                                             <span data-contact-message-sender-contact>{{ $message->contact }}</span>
                                             <span data-contact-message-text>{{ $message->message }}</span>
                                         </template>
-                                        <form method="post" action="{{ route('admin.contact-messages.flag-status', $message->id) }}"
-                                            class="inline-form" data-contact-message-flag-form>
-                                            @csrf
-                                            @method('patch')
+                                        <div class="inline-form" data-contact-message-flag-control
+                                            data-action="{{ route('admin.contact-messages.flag-status', $message->id) }}">
                                             <input type="hidden" name="is_flagged" value="{{ $message->is_flagged ? '0' : '1' }}">
                                             <button class="btn btn--ghost btn--sm contact-message-flag {{ $message->is_flagged ? 'is-flagged' : '' }}"
-                                                type="submit" data-contact-message-flag
+                                                type="button" data-contact-message-flag
                                                 aria-label="{{ $message->is_flagged ? 'برداشتن نشان بازبینی' : 'نشان‌گذاری برای بازبینی' }}"
                                                 title="{{ $message->is_flagged ? 'برداشتن نشان بازبینی' : 'نشان‌گذاری برای بازبینی' }}"
                                                 aria-pressed="{{ $message->is_flagged ? 'true' : 'false' }}"
@@ -93,7 +91,7 @@
                                                     <path d="M6 4.75A1.75 1.75 0 0 1 7.75 3h8.5A1.75 1.75 0 0 1 18 4.75V21l-6-4-6 4V4.75Z"></path>
                                                 </svg>
                                             </button>
-                                        </form>
+                                        </div>
                                     </td>
                                 </tr>
                             @endforeach

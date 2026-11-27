@@ -81,6 +81,8 @@
             @else
                 @php($parts = $product->parts ?? collect())
                 @php($singleVideoMediaId = $product->type === 'video' ? ($product->video?->media_id) : null)
+                @php($singleVideoUrl = $product->type === 'video' ? trim((string) ($product->video?->video_url ?? '')) : '')
+                @php($singleVideoEmbed = $singleVideoUrl !== '' ? \App\Support\VideoEmbedHelper::extractIframeSrc($singleVideoUrl) : null)
                 @php($bookletFileMediaId = $product->type === 'note' ? (int) ($product->booklet?->file_media_id ?? 0) : 0)
 
                 @if ($product->type === 'note' && $bookletFileMediaId > 0)
@@ -125,11 +127,15 @@
                             </div>
                         @endforeach
                     </div>
-                @elseif ($product->type === 'video' && $singleVideoMediaId)
+                @elseif ($product->type === 'video' && ($singleVideoMediaId || $singleVideoUrl !== ''))
                     <div class="panel" style="margin-top: 18px;">
-                        <video class="product-detail__video" controls preload="metadata">
-                            <source src="{{ route('panel.library.video.stream', ['product' => $product->slug]) }}" type="video/mp4">
-                        </video>
+                        @if ($singleVideoEmbed)
+                            <iframe src="{{ $singleVideoEmbed }}" title="{{ $product->title }}" allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen loading="lazy" style="width: 100%; aspect-ratio: 16 / 9; border: 0; border-radius: 12px;"></iframe>
+                        @else
+                            <video class="product-detail__video" controls preload="metadata">
+                                <source src="{{ route('panel.library.video.stream', ['product' => $product->slug]) }}" type="video/mp4">
+                            </video>
+                        @endif
                         <div class="card__meta" style="margin-top: 10px;">این ویدیو فقط داخل سایت قابل مشاهده است.</div>
                     </div>
                 @elseif ($product->type === 'note' && ($product->description ?? '') !== '')

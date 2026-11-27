@@ -760,16 +760,17 @@ function updatePanelNav(url) {
         }
 
         if (isActive) {
-            link.classList.add('bg-white/10');
+            link.classList.add('is-active');
             link.setAttribute('aria-current', 'page');
         } else {
-            link.classList.remove('bg-white/10');
+            link.classList.remove('is-active');
             link.removeAttribute('aria-current');
         }
     });
 }
 
 let panelSidebarUiCleanup = null;
+let panelMenuEntranceAnimationPlayed = false;
 
 function initPanelSidebarUi() {
     if (typeof panelSidebarUiCleanup === 'function') {
@@ -788,6 +789,10 @@ function initPanelSidebarUi() {
     const toggleButton = document.createElement('button');
     toggleButton.type = 'button';
     toggleButton.className = 'panel-menu-toggle';
+    if (!panelMenuEntranceAnimationPlayed) {
+        toggleButton.classList.add('panel-menu-toggle--intro');
+        panelMenuEntranceAnimationPlayed = true;
+    }
     toggleButton.setAttribute('aria-label', 'منوی پنل');
     toggleButton.setAttribute('aria-controls', 'panel-sidebar');
     toggleButton.setAttribute('aria-expanded', 'false');
