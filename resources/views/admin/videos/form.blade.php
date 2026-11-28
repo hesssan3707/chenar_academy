@@ -95,7 +95,7 @@
                             </div>
                             <span class="field__hint" data-preview-media-selection hidden>ویدیوی پیش‌نمایش انتخاب شده است.</span>
                             <label class="field__label" style="margin-top: 12px;">لینک ویدیوی پیش‌نمایش</label>
-                            <input type="text" name="preview_video_url" dir="ltr" placeholder="Direct URL or embed code; URL is preferred" value="{{ old('preview_video_url', (string) ($video->preview_video_url ?? '')) }}">
+                            <input type="text" name="preview_video_url" dir="ltr" placeholder="پیوند مستقیم یا کد جای‌گذاری؛ پیوند اولویت دارد" value="{{ old('preview_video_url', (string) ($video->preview_video_url ?? '')) }}">
                             <div class="admin-saved-preview" data-selected-preview-player hidden><video controls preload="metadata" playsinline></video></div>
                             <label class="admin-file-remove"><input type="checkbox" name="remove_preview_video" value="1" data-remove-preview-video> حذف پیش‌نمایش فعلی</label>
                             @if ($isEdit && ($video?->preview_media_id ?? null))
@@ -114,17 +114,17 @@
                     </div>
 
                     <div class="field admin-file-field">
-                        <span class="field__label">Full video</span>
-                        <span class="field__hint">The URL takes priority. The selected media file is used when the URL is empty.</span>
-                        <input type="text" name="video_url" dir="ltr" placeholder="Direct MP4 URL or player embed code" value="{{ old('video_url', (string) ($video->video_url ?? '')) }}">
+                        <span class="field__label">ویدیوی کامل</span>
+                        <span class="field__hint">پیوند اولویت دارد؛ اگر خالی باشد، فایل انتخاب‌شده از رسانه‌ها پخش می‌شود.</span>
+                        <input type="text" name="video_url" dir="ltr" placeholder="پیوند مستقیم MP4 یا کد جای‌گذاری پخش‌کننده" value="{{ old('video_url', (string) ($video->video_url ?? '')) }}">
                         @error('video_url')<div class="field__error">{{ $message }}</div>@enderror
                         <input type="hidden" name="media_id" value="{{ old('media_id', (string) ($video?->media_id ?? '')) }}">
-                        <button class="btn btn--ghost btn--sm" type="button" data-open-media-picker="media_id" data-media-type="video">Choose video from media</button>
-                        <span class="field__hint" data-media-picker-selection="media_id" hidden>Full video selected.</span>
+                        <button class="btn btn--ghost btn--sm" type="button" data-open-media-picker="media_id" data-media-type="video">انتخاب ویدیو از رسانه‌ها</button>
+                        <span class="field__hint" data-media-picker-selection="media_id" hidden>ویدیوی کامل انتخاب شد.</span>
                     </div>
 
                     <label class="field">
-                        <span class="field__label">Summary</span>
+                        <span class="field__label">خلاصه</span>
                         <textarea name="excerpt">{{ old('excerpt', (string) ($videoProduct->excerpt ?? '')) }}</textarea>
                         @error('excerpt')<div class="field__error">{{ $message }}</div>@enderror
                     </label>
@@ -149,8 +149,8 @@
                             @php($discountTypeValue = old('discount_type', (string) ($videoProduct->discount_type ?? '')))
                             <select name="discount_type">
                                 <option value="" @selected($discountTypeValue === '')>—</option>
-                                <option value="percent" @selected($discountTypeValue === 'percent')>percent</option>
-                                <option value="amount" @selected($discountTypeValue === 'amount')>amount</option>
+                                <option value="percent" @selected($discountTypeValue === 'percent')>درصدی</option>
+                                <option value="amount" @selected($discountTypeValue === 'amount')>مبلغ ثابت</option>
                             </select>
                             @error('discount_type')
                                 <div class="field__error">{{ $message }}</div>
@@ -213,7 +213,7 @@
                 <div class="admin-modal__title">انتخاب ویدیوی پیش‌نمایش</div>
                 <button class="btn btn--ghost btn--sm" type="button" data-video-preview-picker-close>بستن</button>
             </div>
-            <iframe class="admin-modal__frame" data-video-preview-picker-frame title="Video preview media picker"></iframe>
+            <iframe class="admin-modal__frame" data-video-preview-picker-frame title="انتخاب ویدیوی پیش‌نمایش از رسانه‌ها"></iframe>
         </div>
     </div>
     <script>

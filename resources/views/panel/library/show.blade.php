@@ -8,28 +8,21 @@
             @include('panel.partials.sidebar')
 
             <main class="user-content panel-main flex flex-col" data-panel-main>
-                <div class="mb-6">
-                    <h2 class="h2 mb-1">{{ $product->title }}</h2>
-                    <p class="text-muted">
-                @if ($product->type === 'course')
-                    دوره آموزشی
-                @elseif ($product->type === 'video')
-                    ویدیو آموزشی
-                @else
-                    جزوه آموزشی
-                @endif
-                    </p>
-                </div>
-
-            @php($placeholderThumb = asset('images/default_image.webp'))
-            @php($thumbUrl = ($product->thumbnailMedia?->disk ?? null) === 'public' && ($product->thumbnailMedia?->path ?? null) ? route('media.stream', $product->thumbnailMedia->id) : $placeholderThumb)
-            @if ($product->type !== 'video')
-                <div class="panel" style="margin-top: 18px;">
-                    <div class="spa-cover">
-                        <img src="{{ $thumbUrl }}" alt="{{ $product->title }}" loading="lazy" onerror="this.onerror=null;this.src='{{ $placeholderThumb }}';">
+                <div class="library-product-header">
+                    <div class="library-product-header__main">
+                        <h2 class="h2 library-product-header__title">{{ $product->title }}</h2>
+                        <span class="library-product-header__type">
+                            @if ($product->type === 'course')
+                                دوره آموزشی
+                            @elseif ($product->type === 'video')
+                                ویدیو آموزشی
+                            @else
+                                جزوه آموزشی
+                            @endif
+                        </span>
                     </div>
+                    <a class="btn btn--ghost btn--sm" href="{{ route('panel.library.index') }}">بازگشت</a>
                 </div>
-            @endif
 
             @if ($product->type === 'course')
                 @php($sections = $product->course?->sections ?? collect())
@@ -61,7 +54,7 @@
                                                         @elseif ($lesson->lesson_type === 'video' && ($lesson->video_url ?? '') !== '')
                                                             @php($lessonEmbed = \App\Support\VideoEmbedHelper::extractIframeSrc($lesson->video_url))
                                                             @if ($lessonEmbed)
-                                                                <iframe src="{{ $lessonEmbed }}" title="{{ $lesson->title }}" allowfullscreen loading="lazy" style="width: 100%; aspect-ratio: 16 / 9; border: 0; border-radius: 12px;"></iframe>
+                                                                <iframe class="product-detail__embed" src="{{ $lessonEmbed }}" title="{{ $lesson->title }}" allowfullscreen loading="lazy"></iframe>
                                                             @elseif (\App\Support\VideoEmbedHelper::isDirectVideoUrl($lesson->video_url))
                                                                 <video class="product-detail__video" controls preload="metadata"><source src="{{ $lesson->video_url }}"></video>
                                                             @else
@@ -98,14 +91,20 @@
 
                 @if ($product->type === 'note' && $bookletFileMediaId > 0)
                     <div class="panel" style="margin-top: 18px;">
-                        <iframe
+                        <div class="booklet-viewer-actions">
+                            <a class="btn btn--primary" href="{{ route('panel.library.booklet.stream', ['product' => $product->slug, 'download' => 1]) }}">
+                                <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>
+                                دانلود PDF
+                            </a>
+                            <a class="btn btn--secondary" href="{{ route('panel.library.booklet.stream', ['product' => $product->slug]) }}" target="_blank" rel="noopener">
+                                <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M16 3h3a2 2 0 0 1 2 2v3"/><path d="M21 16v3a2 2 0 0 1-2 2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M8 8h8v8H8z"/></svg>
+                                نمایش تمام‌صفحه
+                            </a>
+                        </div>
+                        <iframe class="library-booklet-viewer"
                             src="{{ route('panel.library.booklet.stream', ['product' => $product->slug]) }}"
                             title="{{ $product->title }}"
-                            style="width: 100%; height: min(75vh, 900px); min-height: 520px; border: 0; border-radius: 12px; background: white;"
                         ></iframe>
-                        <div class="form-actions">
-                            <a class="btn btn--primary" href="{{ route('panel.library.booklet.stream', ['product' => $product->slug, 'download' => 1]) }}">دانلود فایل جزوه</a>
-                        </div>
                     </div>
                 @endif
 
@@ -146,7 +145,7 @@
                 @elseif ($product->type === 'video' && ($singleVideoMediaId || $singleVideoUrl !== ''))
                     <div class="panel" style="margin-top: 18px;">
                         @if ($singleVideoEmbed)
-                            <iframe src="{{ $singleVideoEmbed }}" title="{{ $product->title }}" allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen loading="lazy" style="width: 100%; aspect-ratio: 16 / 9; border: 0; border-radius: 12px;"></iframe>
+                            <iframe class="product-detail__embed" src="{{ $singleVideoEmbed }}" title="{{ $product->title }}" allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen loading="lazy"></iframe>
                         @elseif ($singleVideoUrl !== '' && \App\Support\VideoEmbedHelper::isDirectVideoUrl($singleVideoUrl))
                             <video class="product-detail__video" controls preload="metadata"><source src="{{ $singleVideoUrl }}"></video>
                         @else
@@ -166,7 +165,7 @@
                             @endforeach
                         </div>
                     </div>
-                @else
+                @elseif ($product->type !== 'note')
                     <div class="panel max-w-md" style="margin-top: 18px;">
                         <p class="page-subtitle" style="margin: 0;">برای این محصول هنوز محتوایی ثبت نشده است.</p>
                     </div>
@@ -218,9 +217,6 @@
                 </div>
             @endif
 
-            <div class="form-actions" style="margin-top: 18px;">
-                <a class="btn btn--ghost" href="{{ route('panel.library.index') }}">بازگشت به کتابخانه</a>
-            </div>
             </main>
         </div>
     </div>

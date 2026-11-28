@@ -152,62 +152,8 @@
 
                         @php($sections = $courseProduct?->course?->sections ?? collect())
                         @php($existingLessons = $sections->flatMap(fn ($section) => $section->lessons ?? collect()))
-
-                        @if ($existingLessons->isNotEmpty())
-                            <div class="table-wrap">
-                                <table class="table" style="min-width: 1180px;">
-                                    <thead>
-                                        <tr>
-                                            <th></th>
-                                            <th>عنوان</th>
-                                            <th>رایگان</th>
-                                            <th>لینک</th>
-                                            <th>فایل جدید</th>
-                                            <th>حذف</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody data-course-lessons-list>
-                                        @foreach ($existingLessons as $lesson)
-                                            <tr draggable="false">
-                                                <td class="admin-nowrap">
-                                                    <button class="btn btn--ghost btn--sm" type="button" data-drag-handle>≡</button>
-                                                </td>
-                                                <td class="admin-min-w-260">
-                                                    <input type="hidden" name="lessons[{{ $lesson->id }}][id]" value="{{ $lesson->id }}">
-                                                    <input type="hidden" name="lessons[{{ $lesson->id }}][sort_order]" data-sort-order value="{{ old('lessons.'.$lesson->id.'.sort_order', (string) ($lesson->sort_order ?? 0)) }}">
-                                                    <input name="lessons[{{ $lesson->id }}][title]" required value="{{ old('lessons.'.$lesson->id.'.title', (string) ($lesson->title ?? '')) }}">
-                                                </td>
-                                                <td class="admin-nowrap">
-                                                    @php($isPreviewValue = (string) old('lessons.'.$lesson->id.'.is_preview', $lesson->is_preview ? '1' : '0'))
-                                                    <label class="field" style="margin: 0;">
-                                                        <input type="hidden" name="lessons[{{ $lesson->id }}][is_preview]" value="0">
-                                                        <input type="checkbox" name="lessons[{{ $lesson->id }}][is_preview]" value="1" @checked($isPreviewValue === '1')>
-                                                    </label>
-                                                </td>
-                                                <td class="admin-min-w-260">
-                                                    <input type="text" dir="ltr" name="lessons[{{ $lesson->id }}][video_url]" placeholder="لینک یا کد embed آپارات" value="{{ old('lessons.'.$lesson->id.'.video_url', (string) ($lesson->video_url ?? '')) }}">
-                                                </td>
-                                                <td class="admin-nowrap">
-                                                    <input type="hidden" name="lessons[{{ $lesson->id }}][media_id]" value="{{ old('lessons.'.$lesson->id.'.media_id', (string) ($lesson->media_id ?? '')) }}">
-                                                    <button class="btn btn--ghost btn--sm" type="button" data-open-media-picker="lessons[{{ $lesson->id }}][media_id]" data-media-type="video">Select video</button>
-                                                </td>
-                                                <td class="admin-nowrap">
-                                                    @php($deleteValue = (string) old('lessons.'.$lesson->id.'.delete', '0'))
-                                                    <label class="field" style="margin: 0;">
-                                                        <input type="hidden" name="lessons[{{ $lesson->id }}][delete]" value="0">
-                                                        <input type="checkbox" name="lessons[{{ $lesson->id }}][delete]" value="1" @checked($deleteValue === '1')>
-                                                    </label>
-                                                </td>
-                                            </tr>
-                                        @endforeach
-                                    </tbody>
-                                </table>
-                            </div>
-                        @endif
-
                         <div class="panel panel--soft">
                             <div class="stack stack--sm">
-                                <div class="field__label">افزودن ویدیو جدید</div>
                                 <div class="table-wrap">
                                     <table class="table" style="min-width: 1180px;">
                                         <thead>
@@ -216,15 +162,47 @@
                                                 <th>عنوان</th>
                                                 <th>رایگان</th>
                                                 <th>لینک</th>
-                                                <th>فایل</th>
+                                                <th>ویدیو</th>
                                                 <th>حذف</th>
                                             </tr>
                                         </thead>
                                         @php($oldLessons = old('lessons', []))
                                         @php($oldLessonKeys = is_array($oldLessons) ? array_keys($oldLessons) : [])
                                         @php($oldNewKeys = collect($oldLessonKeys)->filter(fn ($key) => str_starts_with((string) $key, 'new_'))->values())
-                                        @php($newRowsCount = max(1, (int) $oldNewKeys->count()))
-                                        <tbody data-course-new-lessons data-course-lessons-list data-next-index="{{ $newRowsCount }}">
+                                        @php($newRowsCount = max($existingLessons->isEmpty() ? 1 : 0, (int) $oldNewKeys->count()))
+                                        <tbody data-course-lessons-list data-next-index="{{ (int) $oldNewKeys->count() }}">
+                                            @foreach ($existingLessons as $lesson)
+                                                @php($key = (string) $lesson->id)
+                                                @php($deleteValue = (string) old('lessons.'.$key.'.delete', '0'))
+                                                <tr draggable="false" @if ($deleteValue === '1') hidden @endif>
+                                                    <td class="admin-nowrap">
+                                                        <button class="btn btn--ghost btn--sm" type="button" data-drag-handle>≡</button>
+                                                    </td>
+                                                    <td class="admin-min-w-260">
+                                                        <input type="hidden" name="lessons[{{ $key }}][id]" value="{{ $lesson->id }}">
+                                                        <input type="hidden" name="lessons[{{ $key }}][sort_order]" data-sort-order value="{{ old('lessons.'.$key.'.sort_order', (string) ($lesson->sort_order ?? 0)) }}">
+                                                        <input name="lessons[{{ $key }}][title]" required value="{{ old('lessons.'.$key.'.title', (string) ($lesson->title ?? '')) }}">
+                                                    </td>
+                                                    <td class="admin-nowrap">
+                                                        @php($isPreviewValue = (string) old('lessons.'.$key.'.is_preview', $lesson->is_preview ? '1' : '0'))
+                                                        <label class="field" style="margin: 0;">
+                                                            <input type="hidden" name="lessons[{{ $key }}][is_preview]" value="0">
+                                                            <input type="checkbox" name="lessons[{{ $key }}][is_preview]" value="1" @checked($isPreviewValue === '1')>
+                                                        </label>
+                                                    </td>
+                                                    <td class="admin-min-w-260">
+                                                        <input type="text" dir="ltr" name="lessons[{{ $key }}][video_url]" placeholder="لینک یا کد embed آپارات" value="{{ old('lessons.'.$key.'.video_url', (string) ($lesson->video_url ?? '')) }}">
+                                                    </td>
+                                                    <td class="admin-nowrap">
+                                                        <input type="hidden" name="lessons[{{ $key }}][media_id]" value="{{ old('lessons.'.$key.'.media_id', (string) ($lesson->media_id ?? '')) }}">
+                                                        <button class="btn btn--ghost btn--sm" type="button" data-open-media-picker="lessons[{{ $key }}][media_id]" data-media-type="video">انتخاب ویدیو</button>
+                                                    </td>
+                                                    <td class="admin-nowrap">
+                                                        <input type="hidden" name="lessons[{{ $key }}][delete]" value="{{ $deleteValue }}">
+                                                        <button class="btn btn--ghost btn--sm" type="button" data-course-remove-lesson>حذف</button>
+                                                    </td>
+                                                </tr>
+                                            @endforeach
                                             @for ($i = 0; $i < $newRowsCount; $i++)
                                                 @php($key = (string) ($oldNewKeys[$i] ?? ('new_'.$i)))
                                                 <tr draggable="false">
@@ -247,7 +225,7 @@
                                                     </td>
                                                     <td class="admin-nowrap">
                                                         <input type="hidden" name="lessons[{{ $key }}][media_id]" value="{{ old('lessons.'.$key.'.media_id', '') }}">
-                                                        <button class="btn btn--ghost btn--sm" type="button" data-open-media-picker="lessons[{{ $key }}][media_id]" data-media-type="video">Select video</button>
+                                                        <button class="btn btn--ghost btn--sm" type="button" data-open-media-picker="lessons[{{ $key }}][media_id]" data-media-type="video">انتخاب ویدیو</button>
                                                     </td>
                                                     <td class="admin-nowrap">
                                                         <button class="btn btn--ghost btn--sm" type="button" data-course-remove-lesson>حذف</button>
@@ -282,7 +260,7 @@
                                         </td>
                                         <td class="admin-nowrap">
                                             <input type="hidden" name="lessons[__KEY__][media_id]" value="">
-                                            <button class="btn btn--ghost btn--sm" type="button" data-open-media-picker="lessons[__KEY__][media_id]" data-media-type="video">Select video</button>
+                                            <button class="btn btn--ghost btn--sm" type="button" data-open-media-picker="lessons[__KEY__][media_id]" data-media-type="video">انتخاب ویدیو</button>
                                         </td>
                                         <td class="admin-nowrap">
                                             <button class="btn btn--ghost btn--sm" type="button" data-course-remove-lesson>حذف</button>

@@ -106,7 +106,7 @@ class BookletController extends Controller
             ->where('type', 'note')
             ->findOrFail($booklet);
 
-        $bookletModel->loadMissing('booklet.samplePdfMedia');
+        $bookletModel->loadMissing('booklet.fileMedia', 'booklet.samplePdfMedia');
         $previewImages = collect();
         $previewIds = $bookletModel->booklet?->preview_image_media_ids;
         if (is_array($previewIds) && $previewIds !== []) {

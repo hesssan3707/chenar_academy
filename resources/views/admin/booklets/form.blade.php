@@ -90,6 +90,11 @@
                             <input type="hidden" name="booklet_file_media_id" value="{{ old('booklet_file_media_id', (string) ($booklet?->booklet?->file_media_id ?? '')) }}">
                             <button class="btn btn--ghost btn--sm" type="button" data-open-media-picker="booklet_file_media_id" data-media-type="pdf">انتخاب PDF از رسانه‌ها</button>
                             <span class="field__hint" data-media-picker-selection="booklet_file_media_id" hidden>فایل PDF انتخاب شده است.</span>
+                            @if ($booklet?->booklet?->fileMedia?->id)
+                                <div class="mt-2">
+                                    <a class="btn btn--ghost btn--sm" href="{{ route('admin.media.stream', $booklet->booklet->fileMedia->id) }}" target="_blank" rel="noopener">مشاهده فایل</a>
+                                </div>
+                            @endif
                             @error('booklet_file_media_id')
                                 <div class="field__error">{{ $message }}</div>
                             @enderror
@@ -102,6 +107,9 @@
                             <input type="hidden" name="preview_pdf_media_id" value="{{ old('preview_pdf_media_id', (string) ($booklet?->booklet?->sample_pdf_media_id ?? '')) }}">
                             <button class="btn btn--ghost btn--sm" type="button" data-open-media-picker="preview_pdf_media_id" data-media-type="pdf">انتخاب PDF از رسانه‌ها</button>
                             <span class="field__hint" data-media-picker-selection="preview_pdf_media_id" hidden>فایل PDF انتخاب شده است.</span>
+                            @if ($booklet?->booklet?->samplePdfMedia && ($booklet->booklet->samplePdfMedia->disk ?? null) !== 'public')
+                                <span class="field__hint">نمونهٔ فعلی در فضای خصوصی است؛ برای نمایش عمومی، آن را از همین بخش دوباره بارگذاری و انتخاب کنید.</span>
+                            @endif
                             @if (($booklet?->booklet?->samplePdfMedia?->disk ?? null) === 'public' && ($booklet?->booklet?->samplePdfMedia?->id ?? null))
                                 <div class="mt-2">
                                     <a class="btn btn--ghost btn--sm" href="{{ route('media.stream', $booklet->booklet->samplePdfMedia->id) }}" target="_blank" rel="noopener">مشاهده نمونه</a>

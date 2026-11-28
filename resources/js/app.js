@@ -42,6 +42,8 @@ window.initApp = function() {
     initHorizontalWheelScrollUi();
     initCatalogInstitutionWheelUi();
     initProductDetailTabsUi();
+    initProductVideoPlayerUi();
+    initCourseLessonPlayerUi();
     initProductsAllUi();
     initCheckoutCouponUi();
     initProductCardMarquees();
@@ -1090,6 +1092,210 @@ function initProductDetailTabsUi() {
     });
 }
 
+function initProductVideoPlayerUi() {
+    document.querySelectorAll('[data-product-video-player]').forEach((player) => {
+        if (!(player instanceof HTMLElement) || player.dataset.videoPlayerBound === '1') return;
+        player.dataset.videoPlayerBound = '1';
+
+        const playerContainer = player.parentElement;
+        const frame = player.querySelector('[data-video-player-frame]');
+        const video = player.querySelector('[data-video-player-video]');
+        const source = player.querySelector('[data-video-player-source]');
+        const poster = player.querySelector('[data-video-player-poster]');
+        const overlay = player.querySelector('[data-video-player-overlay]');
+        const message = player.querySelector('[data-video-player-message]');
+        const startButton = player.querySelector('[data-video-player-start]');
+        const choices = playerContainer
+            ? Array.from(playerContainer.querySelectorAll('[data-video-choice]'))
+            : [];
+        let selectedKind = player.dataset.defaultKind === 'preview' ? 'preview' : 'full';
+
+        const getMedia = (kind) => {
+            const choice = choices.find((item) => item.dataset.kind === kind);
+            const prefix = kind === 'preview' ? 'preview' : 'full';
+            return {
+                src: choice?.dataset.src || player.dataset[`${prefix}Src`] || '',
+                embed: choice?.dataset.embed || player.dataset[`${prefix}Embed`] || '',
+                allowed: (choice?.dataset.allowed ?? player.dataset[`${prefix}Allowed`]) === '1',
+            };
+        };
+
+        const setSelectedChoice = () => {
+            choices.forEach((choice) => {
+                const active = choice.dataset.kind === selectedKind;
+                choice.classList.toggle('is-active', active);
+                choice.setAttribute('aria-pressed', active ? 'true' : 'false');
+            });
+        };
+
+        const clearMedia = () => {
+            if (video instanceof HTMLVideoElement) {
+                video.pause();
+                video.removeAttribute('src');
+                if (source instanceof HTMLSourceElement) source.removeAttribute('src');
+                video.load();
+                video.hidden = true;
+            }
+            if (frame instanceof HTMLIFrameElement) {
+                frame.src = 'about:blank';
+                frame.hidden = true;
+            }
+        };
+
+        const showPoster = (kind, guidance = '') => {
+            clearMedia();
+            if (poster instanceof HTMLImageElement) poster.hidden = false;
+            if (overlay instanceof HTMLElement) overlay.hidden = false;
+
+            const media = getMedia(kind);
+            if (message instanceof HTMLElement) {
+                const messageText = guidance || (media.allowed
+                    ? (kind === 'preview' ? 'برای پخش پیش‌نمایش، دکمهٔ پخش را بزنید.' : '')
+                    : 'برای تماشای ویدیوی کامل، ابتدا آن را از بخش اطلاعات و خرید تهیه کنید.');
+                message.textContent = messageText;
+                message.hidden = messageText.trim() === '';
+            }
+            if (startButton instanceof HTMLButtonElement) startButton.hidden = !media.allowed;
+        };
+
+        const withAutoplay = (url) => {
+            try {
+                const parsed = new URL(url, window.location.href);
+                parsed.searchParams.set('autoplay', '1');
+                return parsed.toString();
+            } catch (e) {
+                return url;
+            }
+        };
+
+        const playSelected = (kind) => {
+            const media = getMedia(kind);
+            if (!media.allowed) {
+                showPoster(kind);
+                return;
+            }
+
+            if (poster instanceof HTMLImageElement) poster.hidden = true;
+            if (overlay instanceof HTMLElement) overlay.hidden = true;
+
+            if (media.embed && frame instanceof HTMLIFrameElement) {
+                if (video instanceof HTMLVideoElement) video.hidden = true;
+                frame.src = withAutoplay(media.embed);
+                frame.hidden = false;
+                return;
+            }
+
+            if (frame instanceof HTMLIFrameElement) {
+                frame.src = 'about:blank';
+                frame.hidden = true;
+            }
+            if (video instanceof HTMLVideoElement && source instanceof HTMLSourceElement) {
+                source.src = media.src;
+                video.hidden = false;
+                video.load();
+                video.play().catch(() => {});
+            }
+        };
+
+        playerContainer?.addEventListener('click', (event) => {
+            const target = event.target;
+            if (!(target instanceof Element)) return;
+
+            const choice = target.closest('[data-video-choice]');
+            if (choice instanceof HTMLButtonElement) {
+                selectedKind = choice.dataset.kind === 'preview' ? 'preview' : 'full';
+                setSelectedChoice();
+
+                if (selectedKind === 'full') {
+                    showPoster('full', getMedia('full').allowed
+                        ? ''
+                        : 'برای تماشای ویدیوی کامل، ابتدا آن را از بخش اطلاعات و خرید تهیه کنید.');
+                } else {
+                    playSelected('preview');
+                }
+                return;
+            }
+
+            if (target.closest('[data-video-player-start]')) playSelected(selectedKind);
+        });
+
+        setSelectedChoice();
+        showPoster(selectedKind);
+    });
+}
+
+function initCourseLessonPlayerUi() {
+    document.querySelectorAll('[data-course-player]').forEach((player) => {
+        if (!(player instanceof HTMLElement) || player.dataset.coursePlayerBound === '1') return;
+        player.dataset.coursePlayerBound = '1';
+
+        const video = player.querySelector('[data-course-player-video]');
+        const source = player.querySelector('[data-course-player-source]');
+        const frame = player.querySelector('[data-course-player-frame]');
+        const title = player.querySelector('[data-course-player-title]');
+        const placeholder = player.querySelector('[data-course-player-placeholder]');
+        const poster = player.querySelector('[data-course-player-poster]');
+        const options = Array.from(player.querySelectorAll('[data-course-player-option]'));
+
+        const selectLesson = (option) => {
+            if (!(option instanceof HTMLButtonElement) || option.disabled) return;
+
+            const embedUrl = String(option.dataset.embed || '').trim();
+            const videoUrl = String(option.dataset.src || '').trim();
+            if (!embedUrl && !videoUrl) return;
+
+            options.forEach((item) => {
+                item.classList.toggle('is-active', item === option);
+                item.setAttribute('aria-current', item === option ? 'true' : 'false');
+            });
+
+            if (title instanceof HTMLElement) title.textContent = option.dataset.title || '';
+            if (placeholder instanceof HTMLElement) placeholder.hidden = true;
+            if (poster instanceof HTMLImageElement) poster.hidden = true;
+
+            if (embedUrl && frame instanceof HTMLIFrameElement) {
+                if (video instanceof HTMLVideoElement) {
+                    video.pause();
+                    video.removeAttribute('src');
+                    if (source instanceof HTMLSourceElement) source.removeAttribute('src');
+                    video.load();
+                    video.hidden = true;
+                }
+                try {
+                    const autoplayUrl = new URL(embedUrl, window.location.href);
+                    autoplayUrl.searchParams.set('autoplay', '1');
+                    frame.src = autoplayUrl.toString();
+                } catch (e) {
+                    frame.src = embedUrl;
+                }
+                frame.hidden = false;
+                return;
+            }
+
+            if (frame instanceof HTMLIFrameElement) {
+                frame.src = 'about:blank';
+                frame.hidden = true;
+            }
+            if (video instanceof HTMLVideoElement && source instanceof HTMLSourceElement) {
+                source.src = videoUrl;
+                video.hidden = false;
+                video.load();
+                video.play().catch(() => {});
+            }
+        };
+
+        player.addEventListener('click', (event) => {
+            const target = event.target;
+            if (!(target instanceof Element)) return;
+            const option = target.closest('[data-course-player-option]');
+            if (option) selectLesson(option);
+        });
+
+        const initialOption = options.find((option) => option.hasAttribute('data-course-player-initial'));
+        if (initialOption) selectLesson(initialOption);
+    });
+}
+
 function initProductsAllUi() {
     const shell = document.querySelector('[data-products-all]');
     if (!(shell instanceof HTMLElement)) {
@@ -1835,7 +2041,7 @@ function initAdminCourseLessonUi() {
     }
 
     const addBtn = document.querySelector('[data-course-add-lesson]');
-    const tbody = document.querySelector('[data-course-new-lessons]');
+    const tbody = document.querySelector('tbody[data-course-lessons-list]');
     const template = document.querySelector('template[data-course-lesson-row-template]');
     const courseForm = document.querySelector('form#course-form');
 
@@ -1853,7 +2059,7 @@ function initAdminCourseLessonUi() {
 
     const syncSortOrders = () => {
         lessonLists.forEach((list) => {
-            const rows = Array.from(list.querySelectorAll('tr'));
+            const rows = Array.from(list.querySelectorAll('tr')).filter((row) => !row.hidden);
             rows.forEach((row, index) => {
                 row.querySelectorAll('input[data-sort-order]').forEach((input) => {
                     input.value = String(index);
@@ -2018,30 +2224,16 @@ function initAdminCourseLessonUi() {
         }
 
         const remove = () => {
-            const rows = Array.from(tbody.querySelectorAll('tr'));
-            if (rows.length <= 1) {
-                row.querySelectorAll('input').forEach((input) => {
-                    const type = (input.getAttribute('type') || '').toLowerCase();
-                    if (type === 'hidden') {
-                        return;
-                    }
-                    if (type === 'checkbox') {
-                        input.checked = false;
-                        return;
-                    }
-                    if (type === 'file') {
-                        input.value = '';
-                        return;
-                    }
+            const idInput = row.querySelector('input[name$="[id]"]');
+            const deleteInput = row.querySelector('input[name$="[delete]"]');
 
-                    input.value = '';
-                });
-
-                syncSortOrders();
-                return;
+            if (idInput instanceof HTMLInputElement && deleteInput instanceof HTMLInputElement) {
+                deleteInput.value = '1';
+                row.hidden = true;
+            } else {
+                row.remove();
             }
 
-            row.remove();
             syncSortOrders();
         };
 
@@ -2060,7 +2252,10 @@ function initAdminCourseLessonUi() {
     });
 
     addBtn.addEventListener('click', () => {
-        const nextIndex = Math.max(0, parseInt(tbody.dataset.nextIndex || '1', 10) || 0);
+        let nextIndex = Math.max(0, parseInt(tbody.dataset.nextIndex || '0', 10) || 0);
+        while (tbody.querySelector(`input[name="lessons[new_${nextIndex}][title]"]`)) {
+            nextIndex += 1;
+        }
         const key = `new_${nextIndex}`;
         const html = (template.innerHTML || '')
             .replaceAll('__KEY__', key)
@@ -2075,9 +2270,6 @@ function initAdminCourseLessonUi() {
 
         tbody.appendChild(row);
         tbody.dataset.nextIndex = String(nextIndex + 1);
-
-        const fileInput = row.querySelector('input[type="file"]');
-        enhanceFileInput(fileInput);
 
         const titleInput = row.querySelector('input[name*="[title]"]');
         if (titleInput) {
@@ -2107,8 +2299,8 @@ function initAdminCourseLessonUi() {
                 return;
             }
 
-            const deleteInput = row.querySelector('input[name*="[delete]"][type="checkbox"]');
-            if (deleteInput instanceof HTMLInputElement && deleteInput.checked) {
+            const deleteInput = row.querySelector('input[name$="[delete]"]');
+            if (deleteInput instanceof HTMLInputElement && deleteInput.value === '1') {
                 return;
             }
 

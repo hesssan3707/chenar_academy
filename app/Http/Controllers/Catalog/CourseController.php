@@ -68,7 +68,7 @@ class CourseController extends Controller
             ? ProductReview::query()->where('product_id', $course->id)->where('user_id', $request->user()->id)->first()
             : null;
 
-        return view('catalog.courses.show', [
+        return view('catalog.courses.detail', [
             'course' => $course,
             'isPurchased' => $isPurchased,
             'canViewContent' => $isPurchased || $course->isFree(),
@@ -108,10 +108,15 @@ class CourseController extends Controller
 
         abort_if(! $lesson->is_preview, 403);
         abort_if($lesson->lesson_type !== 'video', 404);
-        abort_if(! $lesson->media_id, 404);
 
         $lesson->loadMissing('section');
         abort_if(! $lesson->section || (int) $lesson->section->course_product_id !== (int) $course->id, 404);
+
+        if (is_string($lesson->video_url) && trim($lesson->video_url) !== '') {
+            return redirect()->away(trim($lesson->video_url));
+        }
+
+        abort_if(! $lesson->media_id, 404);
 
         $media = Media::query()->findOrFail($lesson->media_id);
 

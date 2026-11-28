@@ -329,6 +329,23 @@ function initSPA() {
         e.preventDefault();
 
         if (link.hasAttribute('data-spa-history-back')) {
+            if (link.hasAttribute('data-spa-history-back-force')) {
+                let backUrl = urlObj.href;
+                const previousSpaUrl = history.state?.chenarSpaFrom;
+                if (typeof previousSpaUrl === 'string' && previousSpaUrl.trim() !== '') {
+                    try {
+                        const previousUrl = new URL(previousSpaUrl, window.location.origin);
+                        if (previousUrl.origin === window.location.origin) backUrl = previousUrl.href;
+                    } catch (err) {
+                        // Keep the link destination as the fallback.
+                    }
+                }
+
+                history.replaceState(history.state, '', backUrl);
+                loadPage(backUrl, 'back', 'auto');
+                return;
+            }
+
             if (history.state?.chenarSpaNavigation === true) {
                 history.back();
             } else {

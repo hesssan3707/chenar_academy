@@ -8,6 +8,10 @@
     @php($previewVideoUrl = trim((string) ($product->video?->preview_video_url ?? '')))
     @php($previewVideoEmbed = $previewVideoUrl !== '' ? \App\Support\VideoEmbedHelper::extractIframeSrc($previewVideoUrl) : null)
     @php($hasIntroVideo = ($product->type ?? null) === 'video' && ($previewVideoUrl !== '' || (int) ($product->video?->preview_media_id ?? 0) > 0))
+    @php($previewPlayerUrl = $previewVideoEmbed ? '' : (($previewVideoUrl !== '' && \App\Support\VideoEmbedHelper::isDirectVideoUrl($previewVideoUrl)) ? $previewVideoUrl : route('products.preview', $product->slug)))
+    @php($videoUrl = trim((string) ($product->video?->video_url ?? '')))
+    @php($videoEmbed = $videoUrl !== '' ? \App\Support\VideoEmbedHelper::extractIframeSrc($videoUrl) : null)
+    @php($fullPlayerUrl = $videoEmbed ? '' : (($videoUrl !== '' && \App\Support\VideoEmbedHelper::isDirectVideoUrl($videoUrl)) ? $videoUrl : route('products.stream', ['slug' => $product->slug])))
     @php($institutionTitle = $product->institutionCategory?->title)
     @php($categoryTitle = ($product->categories ?? collect())->firstWhere('type', (string) ($product->type ?? ''))?->title ?? ($product->categories ?? collect())->first()?->title)
     @php($publishedAtLabel = $product->published_at ? jdate($product->published_at)->format('Y/m/d') : null)
@@ -26,7 +30,7 @@
 
     <div class="detail-shell">
         <div class="detail-header">
-            <a class="btn btn--ghost btn--sm text-white/70 hover:text-white" href="{{ $backUrl }}" data-spa-history-back>← بازگشت</a>
+            <a class="btn btn--ghost btn--sm text-white/70 hover:text-white" href="{{ $backUrl }}" data-spa-history-back data-spa-history-back-force>← بازگشت</a>
             <div class="text-muted text-sm">{{ $productTypeLabel }}</div>
         </div>
 
@@ -51,23 +55,6 @@
 
                     <div class="p-6 detail-scroll">
                         <h1 class="h3 mb-2">{{ $product->title }}</h1>
-
-                        @if ($hasIntroVideo)
-                            <div class="detail-section">
-                                <div class="detail-section__head">
-                                    <div class="detail-section__title">پیش‌نمایش ویدیو</div>
-                                </div>
-                                <div class="detail-section__body">
-                                    @if ($previewVideoEmbed)
-                                        <iframe src="{{ $previewVideoEmbed }}" title="{{ $product->title }} - preview" allowfullscreen loading="lazy" style="width: 100%; aspect-ratio: 16 / 9; border: 0; border-radius: 12px;"></iframe>
-                                    @elseif ($previewVideoUrl !== '' && \App\Support\VideoEmbedHelper::isDirectVideoUrl($previewVideoUrl))
-                                        <video class="product-detail__video" controls preload="metadata" playsinline><source src="{{ $previewVideoUrl }}"></video>
-                                    @else
-                                        <video class="product-detail__video" controls preload="metadata" playsinline><source src="{{ route('products.preview', $product->slug) }}"></video>
-                                    @endif
-                                </div>
-                            </div>
-                        @endif
 
                         @if ($institutionTitle || $categoryTitle || $publishedAtLabel || (($product->type ?? null) === 'video') || $hasFullVideo || $hasBookletFile)
                             <div class="detail-section">
@@ -177,51 +164,45 @@
 
                     <div class="p-6 detail-scroll">
                         @if (($product->type ?? null) === 'video')
-                            @if ($hasIntroVideo)
-                                <div class="detail-section">
-                                    <div class="detail-section__head">
-                                        <div class="detail-section__title">پیش‌نمایش ویدیو</div>
-                                    </div>
-                                    <div class="detail-section__body">
-                                        @if ($previewVideoEmbed)
-                                            <iframe src="{{ $previewVideoEmbed }}" title="{{ $product->title }} - preview" allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen loading="lazy" style="width: 100%; aspect-ratio: 16 / 9; border: 0; border-radius: 12px;"></iframe>
-                                        @elseif ($previewVideoUrl !== '' && \App\Support\VideoEmbedHelper::isDirectVideoUrl($previewVideoUrl))
-                                            <video class="product-detail__video" controls preload="metadata" playsinline><source src="{{ $previewVideoUrl }}"></video>
-                                        @else
-                                            <video class="product-detail__video" controls preload="metadata" playsinline><source src="{{ route('products.preview', $product->slug) }}"></video>
-                                        @endif
-                                    </div>
-                                </div>
-                            @endif
-
                             <div class="detail-section">
                                 <div class="detail-section__head">
                                     <div class="detail-section__title">ویدیو</div>
                                 </div>
                                 <div class="detail-section__body">
-                                    @if (($canViewContent ?? false))
-                                        @php($videoUrl = trim((string) ($product->video?->video_url ?? '')))
-                                        @php($videoEmbed = $videoUrl !== '' ? \App\Support\VideoEmbedHelper::extractIframeSrc($videoUrl) : null)
-                                        @if ($videoEmbed)
-                                            <iframe src="{{ $videoEmbed }}" title="{{ $product->title }}" allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen loading="lazy" style="width: 100%; aspect-ratio: 16 / 9; border: 0; border-radius: 12px;"></iframe>
-                                        @elseif ($videoUrl !== '' && \App\Support\VideoEmbedHelper::isDirectVideoUrl($videoUrl))
-                                            <video class="product-detail__video" controls preload="metadata"><source src="{{ $videoUrl }}"></video>
-                                        @else
-                                            <video class="product-detail__video" controls preload="metadata"><source src="{{ route('products.stream', ['slug' => $product->slug]) }}" type="video/mp4"></video>
-                                        @endif
-                                    @else
-<div class="locked-video">
-                                        <img class="locked-video__media" src="{{ $thumbUrl }}" alt="{{ $product->title }}" loading="lazy" onerror="this.onerror=null;this.src='{{ $placeholderThumb }}';">
-                                        <div class="locked-video__overlay">
-                                            <div class="locked-video__content">
-                                                <div class="locked-video__title">ویدیو قفل است</div>
-                                                <div class="locked-video__hint">برای مشاهده ویدیوی کامل، پس از خرید از بخش کتابخانه استفاده کنید.</div>
-                                                @if (($isPurchased ?? false) && auth()->check())
-                                                    <a class="btn btn--success btn--sm" href="{{ route('panel.library.show', $product->slug) }}">رفتن به کتابخانه</a>
-                                                @endif
-                                            </div>
+                                    @php($canPlayFullVideo = (bool) ($canViewContent ?? false))
+                                    @php($defaultVideoKind = $canPlayFullVideo || ! $hasIntroVideo ? 'full' : 'preview')
+                                    <div class="product-video-player" data-product-video-player
+                                        data-default-kind="{{ $defaultVideoKind }}"
+                                        data-preview-src="{{ $previewPlayerUrl }}"
+                                        data-preview-embed="{{ $previewVideoEmbed ?? '' }}"
+                                        data-preview-allowed="1"
+                                        data-full-src="{{ $fullPlayerUrl }}"
+                                        data-full-embed="{{ $videoEmbed ?? '' }}"
+                                        data-full-allowed="{{ $canPlayFullVideo ? '1' : '0' }}"
+                                        data-product-title="{{ $product->title }}">
+                                        <img class="product-video-player__poster" data-video-player-poster src="{{ $thumbUrl }}" alt="{{ $product->title }}" loading="lazy" onerror="this.onerror=null;this.src='{{ $placeholderThumb }}';">
+                                        <iframe class="product-video-player__media" data-video-player-frame title="{{ $product->title }}" allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen hidden></iframe>
+                                        <video class="product-video-player__media" data-video-player-video controls preload="metadata" playsinline poster="{{ $thumbUrl }}" hidden><source data-video-player-source></video>
+                                        <div class="product-video-player__overlay" data-video-player-overlay>
+                                            <p class="product-video-player__message" data-video-player-message></p>
+                                            <button class="product-video-player__start" type="button" data-video-player-start aria-label="پخش ویدیو">
+                                                <svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l10-6.5z"/></svg>
+                                                <span>پخش ویدیو</span>
+                                            </button>
                                         </div>
                                     </div>
+
+                                    @if ($hasIntroVideo)
+                                        <div class="product-video-choices" role="group" aria-label="انتخاب ویدیو">
+                                            <button type="button" class="product-video-choice" data-video-choice data-kind="preview" data-src="{{ $previewPlayerUrl }}" data-embed="{{ $previewVideoEmbed ?? '' }}" data-allowed="1">
+                                                <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l10-6.5z"/></svg>
+                                                <span>پیش‌نمایش ویدیو</span>
+                                            </button>
+                                            <button type="button" class="product-video-choice {{ $canPlayFullVideo ? '' : 'is-locked' }}" data-video-choice data-kind="full" data-src="{{ $fullPlayerUrl }}" data-embed="{{ $videoEmbed ?? '' }}" data-allowed="{{ $canPlayFullVideo ? '1' : '0' }}">
+                                                <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l10-6.5z"/></svg>
+                                                <span>ویدیوی کامل</span>
+                                            </button>
+                                        </div>
                                     @endif
                                 </div>
                             </div>
@@ -257,24 +238,28 @@
                                     </div>
                                     <div class="detail-section__body">
                                         @if ($bookletFileStreamUrl)
-                                            <iframe src="{{ $bookletFileStreamUrl }}" style="width: 100%; height: 420px; max-height: 60vh; border: 1px solid rgba(255,255,255,0.1); border-radius: 14px; background: rgba(0,0,0,0.2);"></iframe>
-                                            <a class="btn btn--secondary btn--sm mt-3" href="{{ $bookletFileStreamUrl }}?download=1">دانلود فایل PDF</a>
+                                            <div class="booklet-viewer-actions">
+                                                <a class="btn btn--primary btn--sm" href="{{ $bookletFileStreamUrl }}?download=1">دانلود فایل PDF</a>
+                                                <a class="btn btn--secondary btn--sm" href="{{ $bookletFileStreamUrl }}" target="_blank" rel="noopener">نمایش تمام‌صفحه PDF</a>
+                                            </div>
+                                            <iframe class="product-detail__pdf" src="{{ $bookletFileStreamUrl }}" title="{{ $product->title }}" loading="lazy"></iframe>
                                         @else
                                             <div class="p-4 bg-white/5 border border-white/10 rounded-xl">
-                                                <div class="font-bold text-white/90 mb-2">فایل PDF قفل است</div>
-                                                <div class="text-sm text-muted">برای مشاهده فایل PDF، پس از خرید از بخش کتابخانه استفاده کنید.</div>
-                                                @if (($isPurchased ?? false) && auth()->check())
-                                                    <div class="mt-4">
-                                                        <a class="btn btn--success btn--sm" href="{{ route('panel.library.show', $product->slug) }}">رفتن به کتابخانه</a>
-                                                    </div>
-                                                @endif
+                                                <div class="booklet-locked__actions">
+                                                    <svg class="booklet-locked__pdf-icon" aria-label="PDF" role="img" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M7 15h2a1.5 1.5 0 0 0 0-3H7v6"/><path d="M13 18v-6h1a3 3 0 0 1 0 6z"/></svg>
+                                                    <button class="btn btn--secondary btn--sm" type="button" disabled aria-disabled="true">
+                                                        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                                                        دانلود PDF
+                                                    </button>
+                                                </div>
+                                                <p class="text-sm text-muted mt-3 mb-0">برای مشاهده فایل PDF، پس از خرید از بخش کتابخانه استفاده کنید.</p>
                                             </div>
                                         @endif
                                     </div>
                                 </div>
 
                                 @php($previewImages = $previewImages ?? collect())
-                                @php($samplePdfUrl = (($product->booklet?->samplePdfMedia?->disk ?? null) === 'public' && ($product->booklet?->samplePdfMedia?->id ?? null)) ? route('media.stream', $product->booklet->samplePdfMedia->id) : null)
+                                @php($samplePdfUrl = (($product->booklet?->samplePdfMedia?->disk ?? null) === 'public' && ($product->booklet?->samplePdfMedia?->mime_type ?? null) === 'application/pdf' && ($product->booklet?->samplePdfMedia?->id ?? null)) ? route('media.stream', $product->booklet->samplePdfMedia->id) : null)
                                 @if ($previewImages->isNotEmpty() || $samplePdfUrl)
                                     <div class="detail-section">
                                         <div class="detail-section__head">
@@ -295,8 +280,7 @@
 
                                             @if ($samplePdfUrl)
                                                 <div class="{{ $previewImages->isNotEmpty() ? 'mt-4' : '' }} stack stack--sm">
-                                                    <iframe src="{{ $samplePdfUrl }}" title="نمونهٔ PDF جزوهٔ {{ $product->title }}" loading="lazy" style="width: 100%; height: min(70vh, 760px); min-height: 420px; border: 1px solid rgba(255,255,255,0.1); border-radius: 14px; background: white;"></iframe>
-                                                    <a class="btn btn--secondary btn--sm" href="{{ $samplePdfUrl }}" target="_blank" rel="noopener">بازکردن نمونهٔ PDF در صفحهٔ کامل</a>
+                                                    <a class="btn btn--secondary btn--sm" href="{{ $samplePdfUrl }}" target="_blank" rel="noopener">نمایش تمام‌صفحهٔ نمونهٔ PDF</a>
                                                 </div>
                                             @endif
                                         </div>

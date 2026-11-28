@@ -17,7 +17,11 @@ class MediaController extends Controller
 {
     public function index(Request $request): View
     {
-        $mediaItems = Media::query()->orderByDesc('id')->paginate(40)->withQueryString();
+        $mediaQuery = Media::query();
+        if ($request->boolean('picker') && $request->input('field') === 'preview_pdf_media_id') {
+            $mediaQuery->where('disk', 'public')->where('mime_type', 'application/pdf');
+        }
+        $mediaItems = $mediaQuery->orderByDesc('id')->paginate(40)->withQueryString();
 
         return view('admin.media.index', [
             'title' => 'رسانه‌ها',
@@ -45,8 +49,9 @@ class MediaController extends Controller
         $isPicker = $request->boolean('picker');
         $isVideoPicker = $isPicker && $pickerType === 'video';
         $isPdfPicker = $isPicker && $pickerType === 'pdf';
+        $isPublicBookletPreviewPicker = $isPicker && $isPdfPicker && $request->input('field') === 'preview_pdf_media_id';
         $allowedDisks = $isPicker
-            ? (($isVideoPicker || $isPdfPicker) ? ['local'] : ['public'])
+            ? (($isVideoPicker || ($isPdfPicker && ! $isPublicBookletPreviewPicker)) ? ['local'] : ['public'])
             : ['public', 'local'];
         $uploadLimitKb = $isPicker && $request->input('field') === 'preview_media_id'
             ? min($this->mediaUploadMaxKilobytes(), 2048)
@@ -68,7 +73,7 @@ class MediaController extends Controller
         $disk = (string) $validated['disk'];
         $file = $request->file('file');
 
-        $directory = $isVideoPicker ? 'protected/videos' : ($isPdfPicker ? 'protected/booklets' : 'media');
+        $directory = $isVideoPicker ? 'protected/videos' : ($isPdfPicker && ! $isPublicBookletPreviewPicker ? 'protected/booklets' : 'media');
         $media = $this->storeUploadedMedia($file, $disk, $directory);
 
         if ($request->expectsJson()) {

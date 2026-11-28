@@ -10,6 +10,7 @@
             @php($pickerType = (string) request('type', $pickerField === 'preview_media_id' ? 'video' : 'image'))
             @php($canUploadVideo = $isPicker && $pickerType === 'video')
             @php($canUploadPdf = $isPicker && $pickerType === 'pdf')
+            @php($isPublicBookletPreviewPicker = $isPicker && $canUploadPdf && $pickerField === 'preview_pdf_media_id')
 
             <div class="admin-page-header">
                 <div class="admin-page-header__titles">
@@ -31,7 +32,7 @@
                         enctype="multipart/form-data" data-picker-upload-form class="cluster media-picker-upload {{ $canUploadVideo ? 'media-picker-upload--video' : '' }}"
                         style="gap: 12px; align-items: flex-end; flex-wrap: wrap;">
                         @csrf
-                        <input type="hidden" name="disk" value="{{ ($canUploadVideo || $canUploadPdf) ? 'local' : 'public' }}">
+                        <input type="hidden" name="disk" value="{{ ($canUploadVideo || ($canUploadPdf && ! $isPublicBookletPreviewPicker)) ? 'local' : 'public' }}">
                         <label class="field" style="flex: 1 1 240px; margin: 0;">
                             <span class="field__label">{{ $canUploadVideo ? 'آپلود ویدیو' : ($canUploadPdf ? 'آپلود PDF' : 'آپلود تصویر') }}</span>
                             @if ($canUploadVideo)<span class="field__hint">آپلود ویدیوی پیش‌نمایش؛ حداکثر {{ number_format(($mediaUploadMaxKb ?? 102400) / 1024, 1) }} مگابایت.</span>@endif

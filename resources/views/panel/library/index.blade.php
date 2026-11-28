@@ -24,10 +24,10 @@
                 @else
                     @if ($selectedProduct)
                         @php($product = $selectedProduct)
-                        <div class="detail-header">
-                            <div>
-                                <h2 class="h2 mb-1">{{ $product->title }}</h2>
-                                <p class="text-muted">
+                        <div class="library-product-header">
+                            <div class="library-product-header__main">
+                                <h2 class="h2 library-product-header__title">{{ $product->title }}</h2>
+                                <span class="library-product-header__type">
                                     @if ($product->type === 'course')
                                         دوره آموزشی
                                     @elseif ($product->type === 'video')
@@ -35,81 +35,13 @@
                                     @else
                                         جزوه آموزشی
                                     @endif
-                                </p>
+                                </span>
                             </div>
-                            <a class="btn btn--ghost" href="{{ route('panel.library.index') }}">بازگشت</a>
+                            <a class="btn btn--ghost btn--sm" href="{{ route('panel.library.index') }}">بازگشت</a>
                         </div>
 
-                        @php($thumbUrl = ($product->thumbnailMedia?->disk ?? null) === 'public' && ($product->thumbnailMedia?->path ?? null) ? route('media.stream', $product->thumbnailMedia->id) : $placeholderThumb)
                         @if ($product->type === 'course')
-                            <div class="panel" style="margin-top: 18px;">
-                                <div class="spa-cover">
-                                    <img src="{{ $thumbUrl }}" alt="{{ $product->title }}" loading="lazy"
-                                        onerror="this.onerror=null;this.src='{{ $placeholderThumb }}';">
-                                </div>
-                            </div>
-                        @endif
-
-                        @if ($product->type === 'course')
-                            @php($sections = $product->course?->sections ?? collect())
-                            @if ($sections->isEmpty())
-                                <div class="panel max-w-md" style="margin-top: 18px;">
-                                    <p class="page-subtitle" style="margin: 0;">برای این دوره هنوز محتوایی ثبت نشده است.</p>
-                                </div>
-                            @else
-                                <div class="stack" style="margin-top: 18px;">
-                                    @foreach ($sections as $section)
-                                        <div class="panel">
-                                            <div class="stack stack--sm">
-                                                <div class="section__title section__title--sm">{{ $section->title }}</div>
-
-                                                @php($lessons = $section->lessons ?? collect())
-                                                @if ($lessons->isEmpty())
-                                                    <div class="card__meta">هنوز درسی برای این بخش ثبت نشده است.</div>
-                                                @else
-                                                    <div class="stack stack--sm">
-                                                        @foreach ($lessons as $lesson)
-                                                            <div class="panel panel--soft">
-                                                                <div class="stack stack--sm">
-                                                                    <div class="field__label">{{ $lesson->title }}</div>
-
-                                                                    @if ($lesson->lesson_type === 'video' && $lesson->media_id && trim((string) ($lesson->video_url ?? '')) === '')
-                                                                        <video class="product-detail__video" controls preload="metadata">
-                                                                            <source
-                                                                                src="{{ route('courses.lessons.stream', ['slug' => $product->slug, 'lesson' => $lesson->id]) }}"
-                                                                                type="video/mp4">
-                                                                        </video>
-                                                                    @elseif ($lesson->lesson_type === 'video' && ($lesson->video_url ?? '') !== '')
-                                                                        @php($lessonEmbed = \App\Support\VideoEmbedHelper::extractIframeSrc($lesson->video_url))
-                                                                        @if ($lessonEmbed)
-                                                                            <iframe src="{{ $lessonEmbed }}" title="{{ $lesson->title }}" allowfullscreen loading="lazy" style="width: 100%; aspect-ratio: 16 / 9; border: 0; border-radius: 12px;"></iframe>
-                                                                        @elseif (\App\Support\VideoEmbedHelper::isDirectVideoUrl($lesson->video_url))
-                                                                            <video class="product-detail__video" controls preload="metadata"><source src="{{ $lesson->video_url }}"></video>
-                                                                        @else
-                                                                            <div class="card__meta">لینک این ویدیو پشتیبانی نمی‌شود.</div>
-                                                                        @endif
-                                                                    @elseif ($lesson->lesson_type === 'text' && ($lesson->content ?? '') !== '')
-                                                                        <div class="stack stack--sm">
-                                                                            @foreach (preg_split("/\\n\\s*\\n/", (string) $lesson->content) as $paragraph)
-                                                                                @php($paragraphText = trim((string) $paragraph))
-                                                                                @if ($paragraphText !== '')
-                                                                                    <p style="margin: 0;">{{ $paragraphText }}</p>
-                                                                                @endif
-                                                                            @endforeach
-                                                                        </div>
-                                                                    @else
-                                                                        <div class="card__meta">محتوای این بخش در دسترس نیست.</div>
-                                                                    @endif
-                                                                </div>
-                                                            </div>
-                                                        @endforeach
-                                                    </div>
-                                                @endif
-                                            </div>
-                                        </div>
-                                    @endforeach
-                                </div>
-                            @endif
+                            @include('panel.library._course-player', ['product' => $product])
                         @else
                             @php($parts = $product->parts ?? collect())
                             @php($singleVideoMediaId = $product->type === 'video' ? ($product->video?->media_id) : null)
@@ -119,17 +51,17 @@
 
                             @if ($bookletFileMediaId > 0)
                                 <div class="panel" style="margin-top: 18px;">
-                                    <iframe src="{{ route('panel.library.booklet.stream', ['product' => $product->slug]) }}" title="{{ $product->title }}" style="width: 100%; height: min(75vh, 900px); min-height: 520px; border: 0; border-radius: 12px; background: white;"></iframe>
-                                    <div class="form-actions">
+                                    <div class="booklet-viewer-actions">
                                         <a class="btn btn--primary" href="{{ route('panel.library.booklet.stream', ['product' => $product->slug, 'download' => 1]) }}">
                                             <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>
-                                            دانلود فایل جزوه
+                                            دانلود PDF
                                         </a>
                                         <a class="btn btn--secondary" href="{{ route('panel.library.booklet.stream', ['product' => $product->slug]) }}" target="_blank" rel="noopener">
                                             <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M16 3h3a2 2 0 0 1 2 2v3"/><path d="M21 16v3a2 2 0 0 1-2 2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M8 8h8v8H8z"/></svg>
-                                            بازکردن PDF در صفحهٔ کامل
+                                            نمایش تمام‌صفحه
                                         </a>
                                     </div>
+                                    <iframe class="library-booklet-viewer" src="{{ route('panel.library.booklet.stream', ['product' => $product->slug]) }}" title="{{ $product->title }}"></iframe>
                                 </div>
                             @endif
 
@@ -172,7 +104,7 @@
                             @elseif ($product->type === 'video' && ($singleVideoMediaId || $singleVideoUrl !== ''))
                                 <div class="panel" style="margin-top: 18px;">
                                     @if ($singleVideoEmbed)
-                                        <iframe src="{{ $singleVideoEmbed }}" title="{{ $product->title }}" allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen loading="lazy" style="width: 100%; aspect-ratio: 16 / 9; border: 0; border-radius: 12px;"></iframe>
+                                        <iframe class="product-detail__embed" src="{{ $singleVideoEmbed }}" title="{{ $product->title }}" allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen loading="lazy"></iframe>
                                     @elseif ($singleVideoUrl !== '' && \App\Support\VideoEmbedHelper::isDirectVideoUrl($singleVideoUrl))
                                         <video class="product-detail__video" controls preload="metadata"><source src="{{ $singleVideoUrl }}"></video>
                                     @else
@@ -192,7 +124,7 @@
                                         @endforeach
                                     </div>
                                 </div>
-                            @else
+                            @elseif ($product->type !== 'note')
                                 <div class="panel max-w-md" style="margin-top: 18px;">
                                     <p class="page-subtitle" style="margin: 0;">برای این محصول هنوز محتوایی ثبت نشده است.</p>
                                 </div>
