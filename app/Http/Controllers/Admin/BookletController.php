@@ -234,17 +234,12 @@ class BookletController extends Controller
                 Rule::when($request->input('discount_type') === 'percent', ['max:100']),
             ],
             'published_at' => ['nullable', 'string', 'max:32'],
-            'cover_image' => ['nullable', 'file', 'image', 'max:5120'],
+            'cover_media_id' => ['nullable', 'integer', Rule::exists('media', 'id')->where(fn ($query) => $query->where('mime_type', 'like', 'image/%'))],
             'remove_cover_image' => ['nullable', 'in:0,1'],
-            'sample_pdf' => ['nullable', 'file', 'max:51200', 'mimes:pdf'],
-            'preview_images' => ['nullable', 'array', 'max:20'],
-            'preview_images.*' => ['file', 'image', 'max:5120'],
-            'booklet_file' => [
-                Rule::when($shouldPublish && ! $hasExistingBookletFile, ['required'], ['nullable']),
-                'file',
-                'max:102400',
-                'mimes:pdf',
-            ],
+            'preview_pdf_media_id' => ['nullable', 'integer', Rule::exists('media', 'id')->where('mime_type', 'application/pdf')],
+            'preview_image_media_ids' => ['nullable', 'array', 'max:20'],
+            'preview_image_media_ids.*' => ['integer', Rule::exists('media', 'id')->where('mime_type', 'like', 'image/%')],
+            'booklet_file_media_id' => [Rule::when($shouldPublish && ! $hasExistingBookletFile, ['required']), 'nullable', 'integer', Rule::exists('media', 'id')->where('mime_type', 'application/pdf')],
         ];
 
         $validated = $request->validate($rules, $this->productValidationMessages(), $this->productValidationAttributes());
@@ -255,28 +250,8 @@ class BookletController extends Controller
         }
         $slug = $product?->slug ?: $this->uniqueProductSlug($baseSlug, null);
 
-        $thumbnailMedia = $this->storeUploadedMedia($request->file('cover_image'), 'public', 'uploads/covers');
-        $bookletFileMedia = $this->storeUploadedMedia($request->file('booklet_file'), 'local', 'protected/booklets');
-        $samplePdfMedia = $this->storeUploadedMedia($request->file('sample_pdf'), 'public', 'uploads/booklet-samples');
-
-        $previewImageIds = null;
-        if ($request->hasFile('preview_images')) {
-            $previewImageIds = [];
-            $files = $request->file('preview_images');
-            if (is_array($files)) {
-                foreach ($files as $file) {
-                    if ($file instanceof UploadedFile) {
-                        $media = $this->storeUploadedMedia($file, 'public', 'uploads/booklet-previews');
-                        if ($media) {
-                            $previewImageIds[] = (int) $media->id;
-                        }
-                    }
-                }
-            }
-        } elseif ($product && $product->exists) {
-            $existing = $product->booklet?->preview_image_media_ids;
-            $previewImageIds = is_array($existing) ? array_values(array_map('intval', $existing)) : null;
-        }
+        $thumbnailMediaId = ($validated['cover_media_id'] ?? null) ?: null;
+        $previewImageIds = array_values(array_unique(array_map('intval', $validated['preview_image_media_ids'] ?? ($product?->booklet?->preview_image_media_ids ?? []))));
 
         $publishedAt = $this->parseDateTimeOrFail('published_at', $validated['published_at'] ?? null);
         if ($shouldPublish && $publishedAt === null) {
@@ -293,11 +268,11 @@ class BookletController extends Controller
             'discount_type' => isset($validated['discount_type']) && $validated['discount_type'] !== '' ? (string) $validated['discount_type'] : null,
             'discount_value' => ($validated['discount_value'] ?? null) !== null && (string) $validated['discount_value'] !== '' ? (int) $validated['discount_value'] : null,
             'published_at' => $status === 'published' ? $publishedAt : null,
-            'thumbnail_media_id' => $thumbnailMedia?->id,
+            'thumbnail_media_id' => $thumbnailMediaId,
             'remove_cover_image' => $request->boolean('remove_cover_image'),
-            'preview_pdf_media_id' => $samplePdfMedia?->id ?? ($product?->booklet?->sample_pdf_media_id ?? null),
+            'preview_pdf_media_id' => ($validated['preview_pdf_media_id'] ?? null) ?: ($product?->booklet?->sample_pdf_media_id ?? null),
             'preview_image_media_ids' => $previewImageIds,
-            'booklet_file_media_id' => $bookletFileMedia?->id ?? ($product?->booklet?->file_media_id ?? null),
+            'booklet_file_media_id' => ($validated['booklet_file_media_id'] ?? null) ?: ($product?->booklet?->file_media_id ?? null),
             'institution_category_id' => isset($validated['institution_category_id']) ? (int) $validated['institution_category_id'] : null,
             'category_id' => isset($validated['category_id']) ? (int) $validated['category_id'] : null,
         ];

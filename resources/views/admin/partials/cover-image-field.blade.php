@@ -18,6 +18,7 @@
             <button type="button" class="btn btn--ghost btn--sm" data-open-media-picker="cover_media_id">انتخاب از رسانه‌ها</button>
             <button type="button" class="btn btn--ghost btn--sm" data-clear-media-picker="cover_media_id">پاک کردن انتخاب</button>
         </div>
+        <span class="field__hint" data-media-picker-selection="cover_media_id" hidden>تصویر انتخاب شده است.</span>
         @if ($mediaId !== null)
             <input type="hidden" name="{{ $removeInputName }}" value="{{ $markedForRemoval ? '1' : '0' }}" data-remove-media-input>
         @endif
@@ -54,7 +55,9 @@
         <img src="" alt="" data-local-media-preview-image>
     </div>
 
-    <input type="file" name="{{ $inputName }}" accept="image/*" data-remove-media-file>
+    @unless ($mediaPicker)
+        <input type="file" name="{{ $inputName }}" accept="image/*" data-remove-media-file>
+    @endunless
     @error($inputName)
         <div class="field__error">{{ $message }}</div>
     @enderror

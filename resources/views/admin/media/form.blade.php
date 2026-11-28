@@ -31,7 +31,6 @@
                         <select name="disk" required>
                             <option value="public" @selected($diskValue === 'public')>public</option>
                             <option value="local" @selected($diskValue === 'local')>local</option>
-                            <option value="videos" @selected($diskValue === 'videos')>videos (video previews)</option>
                         </select>
                         @error('disk')
                             <div class="field__error">{{ $message }}</div>

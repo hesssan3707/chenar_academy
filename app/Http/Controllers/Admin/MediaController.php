@@ -9,6 +9,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
@@ -22,7 +23,9 @@ class MediaController extends Controller
             'title' => 'رسانه‌ها',
             'mediaItems' => $mediaItems,
             'isPicker' => $request->boolean('picker'),
-            'mediaUploadMaxKb' => $this->mediaUploadMaxKilobytes(),
+            'mediaUploadMaxKb' => $request->input('field') === 'preview_media_id'
+                ? min($this->mediaUploadMaxKilobytes(), 2048)
+                : $this->mediaUploadMaxKilobytes(),
         ]);
     }
 
@@ -38,17 +41,23 @@ class MediaController extends Controller
 
     public function store(Request $request): RedirectResponse|JsonResponse
     {
-        $isPreviewVideoPicker = $request->boolean('picker') && $request->input('field') === 'preview_media_id';
-        $allowedDisks = $request->boolean('picker')
-            ? ($isPreviewVideoPicker ? ['videos'] : ['public'])
-            : ['public', 'local', 'videos'];
-        $fileRules = ['required', 'file', 'max:'.$this->mediaUploadMaxKilobytes()];
-        if ($request->boolean('picker')) {
-            $fileRules[] = $isPreviewVideoPicker
-                ? 'mimes:mp4,mov,webm,avi,mkv,mpeg,mpg,3gp,ogv'
-                : 'image';
-        } elseif ((string) $request->input('disk') === 'videos') {
-            $fileRules[] = 'mimes:mp4,mov,webm,avi,mkv,mpeg,mpg,3gp,ogv';
+        $pickerType = (string) $request->input('type', $request->input('field') === 'preview_media_id' ? 'video' : 'image');
+        $isPicker = $request->boolean('picker');
+        $isVideoPicker = $isPicker && $pickerType === 'video';
+        $isPdfPicker = $isPicker && $pickerType === 'pdf';
+        $allowedDisks = $isPicker
+            ? (($isVideoPicker || $isPdfPicker) ? ['local'] : ['public'])
+            : ['public', 'local'];
+        $uploadLimitKb = $isPicker && $request->input('field') === 'preview_media_id'
+            ? min($this->mediaUploadMaxKilobytes(), 2048)
+            : $this->mediaUploadMaxKilobytes();
+        $fileRules = ['required', 'file', 'max:'.$uploadLimitKb];
+        if ($isPicker) {
+            $fileRules[] = match ($pickerType) {
+                'video' => 'mimes:mp4,mov,webm,avi,mkv,mpeg,mpg,3gp,ogv',
+                'pdf' => 'mimes:pdf',
+                default => 'image',
+            };
         }
 
         $validated = $request->validate([
@@ -59,7 +68,8 @@ class MediaController extends Controller
         $disk = (string) $validated['disk'];
         $file = $request->file('file');
 
-        $media = $this->storeUploadedMedia($file, $disk, $disk === 'videos' ? 'protected/previews' : 'media');
+        $directory = $isVideoPicker ? 'protected/videos' : ($isPdfPicker ? 'protected/booklets' : 'media');
+        $media = $this->storeUploadedMedia($file, $disk, $directory);
 
         if ($request->expectsJson()) {
             $mime = strtolower((string) ($media->mime_type ?? ''));
@@ -212,6 +222,26 @@ class MediaController extends Controller
     {
         $mediaModel = Media::query()->findOrFail($media);
 
+        $usages = $this->findMediaUsages((int) $mediaModel->id);
+        if ($usages !== []) {
+            $message = 'این رسانه در '.implode('، ', $usages).' استفاده شده است. ابتدا آن را در این بخش‌ها جایگزین یا حذف کنید؛ تا آن زمان فایل دست‌نخورده می‌ماند.';
+
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'deleted' => false,
+                    'in_use' => true,
+                    'usages' => $usages,
+                    'message' => $message,
+                ], 409);
+            }
+
+            return redirect()->route('admin.media.index')->with('toast', [
+                'type' => 'warning',
+                'title' => 'رسانه در حال استفاده است',
+                'message' => $message,
+            ]);
+        }
+
         $diskName = (string) ($mediaModel->disk ?? '');
         $path = ltrim(str_replace('\\', '/', (string) ($mediaModel->path ?? '')), '/');
         if ($diskName !== '' && $path !== '' && ! str_contains($path, '..')) {
@@ -237,6 +267,110 @@ class MediaController extends Controller
             'title' => 'حذف موفق',
             'message' => 'رسانه با موفقیت حذف شد.',
         ]);
+    }
+
+    private function findMediaUsages(int $mediaId): array
+    {
+        $schema = DB::connection()->getSchemaBuilder();
+        $labels = [
+            'categories' => 'دسته‌بندی‌ها', 'products' => 'محصولات', 'videos' => 'ویدیوها',
+            'course_lessons' => 'جلسه‌های دوره', 'booklets' => 'جزوه‌ها', 'posts' => 'مقاله‌ها',
+            'post_blocks' => 'محتوای مقاله‌ها', 'banners' => 'بنرها', 'social_links' => 'پیوندهای اجتماعی',
+            'product_parts' => 'بخش‌های محصول', 'ticket_message_media' => 'پیوست‌های تیکت',
+            'settings' => 'تنظیمات', 'orders' => 'رسیدهای سفارش', 'payments' => 'رسیدهای پرداخت',
+            'ticket_messages' => 'پیوست‌های تیکت',
+        ];
+        $usedIn = [];
+
+        foreach ($schema->getTableListing() as $table) {
+            if ($table === 'media') {
+                continue;
+            }
+            foreach ($schema->getForeignKeys($table) as $foreignKey) {
+                if (strtolower((string) ($foreignKey['foreign_table'] ?? '')) !== 'media') {
+                    continue;
+                }
+                foreach ($foreignKey['columns'] ?? [] as $column) {
+                    if (DB::table($table)->where($column, $mediaId)->exists()) {
+                        $usedIn[] = $labels[$table] ?? $table;
+                        break;
+                    }
+                }
+            }
+        }
+
+        $hasMediaId = function ($value, ?string $key = null) use (&$hasMediaId, $mediaId): bool {
+            if (is_array($value)) {
+                if ($key !== null && str_ends_with($key, '_media_ids')) {
+                    foreach ($value as $id) {
+                        if (is_numeric($id) && (int) $id === $mediaId) {
+                            return true;
+                        }
+                    }
+                }
+                foreach ($value as $childKey => $child) {
+                    if ($hasMediaId($child, (string) $childKey)) {
+                        return true;
+                    }
+                }
+                return false;
+            }
+
+            return $key !== null && str_ends_with($key, '_media_id') && is_numeric($value) && (int) $value === $mediaId;
+        };
+
+        foreach ([
+            'settings' => ['value'],
+            'orders' => ['meta'],
+            'payments' => ['meta'],
+            'ticket_messages' => ['meta'],
+            'booklets' => ['preview_image_media_ids'],
+            'products' => ['preview_image_media_ids'],
+        ] as $table => $columns) {
+            if (! $schema->hasTable($table)) {
+                continue;
+            }
+            foreach ($columns as $column) {
+                if (! $schema->hasColumn($table, $column)) {
+                    continue;
+                }
+
+                $select = $table === 'settings' ? ['key', $column] : [$column];
+                foreach (DB::table($table)->get($select) as $row) {
+                    $raw = $row->{$column};
+                    $decoded = is_array($raw) ? $raw : json_decode((string) $raw, true);
+                    if ($table === 'settings' && str_ends_with((string) $row->key, '_media_id') && is_numeric($decoded) && (int) $decoded === $mediaId) {
+                        $usedIn[] = $labels[$table];
+                        break;
+                    }
+                    if ($hasMediaId($decoded, $column)) {
+                        $usedIn[] = $labels[$table] ?? $table;
+                        break;
+                    }
+                }
+            }
+        }
+
+        $embeddedContent = [
+            'posts' => ['content'], 'post_blocks' => ['content'], 'product_parts' => ['content'],
+            'course_lessons' => ['content'], 'ticket_messages' => ['body'],
+        ];
+        foreach ($embeddedContent as $table => $columns) {
+            if (! $schema->hasTable($table)) {
+                continue;
+            }
+            foreach ($columns as $column) {
+                if (! $schema->hasColumn($table, $column)) {
+                    continue;
+                }
+                $needle = '%/media/'.$mediaId.'/stream%';
+                if (DB::table($table)->where($column, 'like', $needle)->exists()) {
+                    $usedIn[] = $labels[$table] ?? $table;
+                }
+            }
+        }
+
+        return array_values(array_unique($usedIn));
     }
 
     private function storeUploadedMedia(?UploadedFile $file, string $disk, string $directory): Media

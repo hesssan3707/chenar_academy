@@ -82,6 +82,7 @@
                         @include('admin.partials.cover-image-field', [
                             'label' => 'کاور (تصویر)',
                             'mediaId' => $videoProduct?->thumbnail_media_id ?? null,
+                            'mediaPicker' => true,
                             'previewLabel' => 'پیش‌نمایش کاور ویدیو',
                         ])
 
@@ -89,11 +90,12 @@
                             <span class="field__label">پیش‌نمایش ویدیو <span class="field__hint">کلیپ معرفی کوتاه؛ حداکثر {{ number_format(($previewVideoMaxKb ?? 2048) / 1024, 1) }} مگابایت.</span></span>
                             <input type="hidden" name="preview_media_id" value="{{ old('preview_media_id', (string) ($video?->preview_media_id ?? '')) }}">
                             <div class="cluster" style="gap: 8px;">
-                                <button class="btn btn--ghost btn--sm" type="button" data-open-video-preview-picker>انتخاب از رسانه‌ها</button>
+                                <button class="btn btn--ghost btn--sm" type="button" data-open-media-picker="preview_media_id" data-media-type="video">انتخاب از رسانه‌ها</button>
                                 <button class="btn btn--ghost btn--sm" type="button" data-clear-video-preview @if (! old('preview_media_id', $video?->preview_media_id)) hidden @endif>پاک کردن انتخاب</button>
                             </div>
-                            <span class="field__hint" data-preview-media-selection>@if (old('preview_media_id', $video?->preview_media_id)) رسانه شماره {{ old('preview_media_id', $video?->preview_media_id) }} انتخاب شده است.@else یک ویدیو از کتابخانه رسانه انتخاب کنید.@endif</span>
-                            <input type="file" name="preview_video" accept="video/*">
+                            <span class="field__hint" data-preview-media-selection hidden>ویدیوی پیش‌نمایش انتخاب شده است.</span>
+                            <label class="field__label" style="margin-top: 12px;">لینک ویدیوی پیش‌نمایش</label>
+                            <input type="text" name="preview_video_url" dir="ltr" placeholder="Direct URL or embed code; URL is preferred" value="{{ old('preview_video_url', (string) ($video->preview_video_url ?? '')) }}">
                             <div class="admin-saved-preview" data-selected-preview-player hidden><video controls preload="metadata" playsinline></video></div>
                             <label class="admin-file-remove"><input type="checkbox" name="remove_preview_video" value="1" data-remove-preview-video> حذف پیش‌نمایش فعلی</label>
                             @if ($isEdit && ($video?->preview_media_id ?? null))
@@ -104,37 +106,27 @@
                                     <span class="field__hint">فایل ذخیره‌شده: {{ $video->previewMedia?->original_name ?? 'ویدیوی پیش‌نمایش' }}</span>
                                 </div>
                             @endif
-                            @error('preview_video')
-                                <div class="field__error">{{ $message }}</div>
-                            @enderror
+                            @error('preview_video_url')<div class="field__error">{{ $message }}</div>@enderror
                             @error('preview_media_id')
                                 <div class="field__error">{{ $message }}</div>
                             @enderror
                         </div>
                     </div>
 
-                    <label class="field">
-                        <span class="field__label">لینک ویدیو (URL) <span class="field__hint">آدرس MP4 یا صفحهٔ پخش؛ کد embed آپارات هم پذیرفته می‌شود.</span></span>
-                        <input type="text" name="video_url" dir="ltr" placeholder="لینک مستقیم MP4 یا کد iframe پلیر" value="{{ old('video_url', (string) ($video->video_url ?? '')) }}">
-                        @error('video_url')
-                            <div class="field__error">{{ $message }}</div>
-                        @enderror
-                    </label>
-
-                    <label class="field admin-file-field">
-                        <span class="field__label">فایل ویدیوی کامل <span class="field__hint">نسخهٔ اصلی ویدیو در فضای محافظت‌شده ذخیره می‌شود؛ با لینک ویدیو هم‌زمان پر نشود.</span></span>
-                        <input type="file" name="video_file" accept="video/*">
-                        @error('video_file')
-                            <div class="field__error">{{ $message }}</div>
-                        @enderror
-                    </label>
+                    <div class="field admin-file-field">
+                        <span class="field__label">Full video</span>
+                        <span class="field__hint">The URL takes priority. The selected media file is used when the URL is empty.</span>
+                        <input type="text" name="video_url" dir="ltr" placeholder="Direct MP4 URL or player embed code" value="{{ old('video_url', (string) ($video->video_url ?? '')) }}">
+                        @error('video_url')<div class="field__error">{{ $message }}</div>@enderror
+                        <input type="hidden" name="media_id" value="{{ old('media_id', (string) ($video?->media_id ?? '')) }}">
+                        <button class="btn btn--ghost btn--sm" type="button" data-open-media-picker="media_id" data-media-type="video">Choose video from media</button>
+                        <span class="field__hint" data-media-picker-selection="media_id" hidden>Full video selected.</span>
+                    </div>
 
                     <label class="field">
-                        <span class="field__label">خلاصه</span>
+                        <span class="field__label">Summary</span>
                         <textarea name="excerpt">{{ old('excerpt', (string) ($videoProduct->excerpt ?? '')) }}</textarea>
-                        @error('excerpt')
-                            <div class="field__error">{{ $message }}</div>
-                        @enderror
+                        @error('excerpt')<div class="field__error">{{ $message }}</div>@enderror
                     </label>
 
                     <div class="grid admin-grid-2 admin-grid-2--flush">
@@ -271,4 +263,5 @@
             });
         })();
     </script>
+@include('admin.partials.media-picker-modal')
 @endsection

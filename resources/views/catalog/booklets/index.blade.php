@@ -43,7 +43,8 @@
                                      <h3 class="card-category__title">{{ $category->title }}</h3>
                                 </div>
                                 <div class="info text-xs">
-                                    {{ $category->products_count ?? 0 }} جزوه
+                                    <span>{{ $category->products_count ?? 0 }} جزوه</span>
+                                    <span>کلیک کنید</span>
                                 </div>
                             </a>
                         @endforeach

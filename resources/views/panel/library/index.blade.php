@@ -73,7 +73,7 @@
                                                                 <div class="stack stack--sm">
                                                                     <div class="field__label">{{ $lesson->title }}</div>
 
-                                                                    @if ($lesson->lesson_type === 'video' && $lesson->media_id)
+                                                                    @if ($lesson->lesson_type === 'video' && $lesson->media_id && trim((string) ($lesson->video_url ?? '')) === '')
                                                                         <video class="product-detail__video" controls preload="metadata">
                                                                             <source
                                                                                 src="{{ route('courses.lessons.stream', ['slug' => $product->slug, 'lesson' => $lesson->id]) }}"

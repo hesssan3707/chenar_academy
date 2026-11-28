@@ -7,7 +7,9 @@
         <div class="container">
             @php($isPicker = $isPicker ?? request()->boolean('picker'))
             @php($pickerField = (string) request('field', ''))
-            @php($canUploadVideo = $isPicker && $pickerField === 'preview_media_id')
+            @php($pickerType = (string) request('type', $pickerField === 'preview_media_id' ? 'video' : 'image'))
+            @php($canUploadVideo = $isPicker && $pickerType === 'video')
+            @php($canUploadPdf = $isPicker && $pickerType === 'pdf')
 
             <div class="admin-page-header">
                 <div class="admin-page-header__titles">
@@ -25,15 +27,15 @@
 
             @if ($isPicker)
                 <div class="panel" style="margin-bottom: 18px;">
-                    <form method="post" action="{{ route('admin.media.store', ['picker' => 1, 'field' => $pickerField]) }}"
+                    <form method="post" action="{{ route('admin.media.store', ['picker' => 1, 'field' => $pickerField, 'type' => $pickerType]) }}"
                         enctype="multipart/form-data" data-picker-upload-form class="cluster media-picker-upload {{ $canUploadVideo ? 'media-picker-upload--video' : '' }}"
                         style="gap: 12px; align-items: flex-end; flex-wrap: wrap;">
                         @csrf
-                        <input type="hidden" name="disk" value="{{ $canUploadVideo ? 'videos' : 'public' }}">
+                        <input type="hidden" name="disk" value="{{ ($canUploadVideo || $canUploadPdf) ? 'local' : 'public' }}">
                         <label class="field" style="flex: 1 1 240px; margin: 0;">
-                            <span class="field__label">آپلود تصویر جدید</span>
+                            <span class="field__label">{{ $canUploadVideo ? 'آپلود ویدیو' : ($canUploadPdf ? 'آپلود PDF' : 'آپلود تصویر') }}</span>
                             @if ($canUploadVideo)<span class="field__hint">آپلود ویدیوی پیش‌نمایش؛ حداکثر {{ number_format(($mediaUploadMaxKb ?? 102400) / 1024, 1) }} مگابایت.</span>@endif
-                            <input type="file" name="file" accept="{{ $canUploadVideo ? 'video/*' : 'image/*' }}" data-picker-upload-file required>
+                            <input type="file" name="file" accept="{{ $canUploadVideo ? 'video/*' : ($canUploadPdf ? 'application/pdf,.pdf' : 'image/*') }}" data-picker-upload-file required>
                         </label>
                         <button class="btn btn--primary" type="submit" data-picker-upload-submit>آپلود</button>
                     </form>
@@ -112,7 +114,7 @@
 
                             <div class="media-item__actions" style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
                                 @if ($isPicker)
-                                    @if (($pickerField === 'preview_media_id' && $isVideo) || ($isImage && $isPublic))
+                                    @if (($pickerType === 'video' && $isVideo) || ($pickerType === 'pdf' && $isPdf) || ($pickerType === 'image' && $isImage))
                                         <button class="btn btn--primary btn--sm" type="button"
                                             data-picker-select="{{ $media->id }}"
                                             data-picker-field="{{ $pickerField }}"
@@ -144,6 +146,7 @@
             const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
             const isPicker = {{ $isPicker ? 'true' : 'false' }};
             const pickerField = @json($pickerField);
+            const pickerType = @json($pickerType ?? 'image');
             const grid = document.querySelector('[data-media-grid]');
             const emptyBox = document.querySelector('[data-media-empty]');
 
@@ -206,8 +209,8 @@
                     const isImage = thumbLink.getAttribute('data-picker-is-image') === '1';
                     const isVideo = thumbLink.getAttribute('data-picker-is-video') === '1';
                     const isPublic = thumbLink.getAttribute('data-picker-is-public') === '1';
-                    const isPreviewVideo = pickerField === 'preview_media_id' && isVideo;
-                    if (!(isPreviewVideo || (isImage && isPublic))) return;
+                    const matchesType = pickerType === 'video' ? isVideo : (pickerType === 'pdf' ? thumbLink.closest('[data-media-item]')?.querySelector('.media-item__icon--pdf') !== null : isImage);
+                    if (!matchesType) return;
                     sendPick(
                         thumbLink.getAttribute('data-picker-media-id'),
                         thumbLink.getAttribute('data-picker-field'),
@@ -222,7 +225,7 @@
                     const item = deleteBtn.closest('[data-media-item]');
                     if (!url || !item) return;
 
-                    confirmAction('آیا از حذف این رسانه و فایل آن مطمئن هستید؟ این عملیات قابل بازگشت نیست.', async () => {
+                    confirmAction('آیا از حذف این رسانه مطمئن هستید؟ اگر در بخشی استفاده شده باشد، حذف متوقف و محل استفاده اعلام می‌شود.', async () => {
                         deleteBtn.setAttribute('disabled', 'disabled');
                         let response;
                         try {
@@ -247,6 +250,12 @@
                         } catch (error) {
                             console.error('Media deletion response was not valid JSON:', error);
                             notify('danger', `پاسخ سرور قابل پردازش نیست (کد ${response.status}).`);
+                            deleteBtn.removeAttribute('disabled');
+                            return;
+                        }
+
+                        if (response.status === 409 && data.in_use === true) {
+                            notify('warning', data.message || 'این رسانه در بخش‌های دیگر استفاده شده است و حذف نشد.');
                             deleteBtn.removeAttribute('disabled');
                             return;
                         }
@@ -390,7 +399,7 @@
                             actions.className = 'media-item__actions';
                             actions.style.cssText = 'display: flex; gap: 6px; align-items: center; flex-wrap: wrap;';
 
-                            if ((pickerField === 'preview_media_id' && m.is_video) || (m.is_image && m.is_public)) {
+                            if ((pickerType === 'video' && m.is_video) || (pickerType === 'pdf' && m.is_pdf) || (pickerType === 'image' && m.is_image)) {
                                 const selectBtn = document.createElement('button');
                                 selectBtn.className = 'btn btn--primary btn--sm';
                                 selectBtn.type = 'button';

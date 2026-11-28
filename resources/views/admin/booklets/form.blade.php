@@ -81,13 +81,16 @@
                         @include('admin.partials.cover-image-field', [
                             'label' => 'کاور (تصویر)',
                             'mediaId' => $booklet?->thumbnail_media_id ?? null,
+                            'mediaPicker' => true,
                             'previewLabel' => 'پیش‌نمایش کاور جزوه',
                         ])
 
                         <label class="field admin-file-field">
                             <span class="field__label">فایل PDF جزوه <span class="field__hint">نسخهٔ کامل برای نمایش و دانلود پس از دسترسی.</span></span>
-                            <input type="file" name="booklet_file" accept="application/pdf">
-                            @error('booklet_file')
+                            <input type="hidden" name="booklet_file_media_id" value="{{ old('booklet_file_media_id', (string) ($booklet?->booklet?->file_media_id ?? '')) }}">
+                            <button class="btn btn--ghost btn--sm" type="button" data-open-media-picker="booklet_file_media_id" data-media-type="pdf">انتخاب PDF از رسانه‌ها</button>
+                            <span class="field__hint" data-media-picker-selection="booklet_file_media_id" hidden>فایل PDF انتخاب شده است.</span>
+                            @error('booklet_file_media_id')
                                 <div class="field__error">{{ $message }}</div>
                             @enderror
                         </label>
@@ -96,20 +99,26 @@
                     <div class="grid admin-grid-2 admin-grid-2--flush">
                         <label class="field admin-file-field">
                             <span class="field__label">نمونه PDF <span class="field__hint">برای پیش‌نمایش عمومی در صفحهٔ جزئیات.</span></span>
-                            <input type="file" name="sample_pdf" accept="application/pdf">
+                            <input type="hidden" name="preview_pdf_media_id" value="{{ old('preview_pdf_media_id', (string) ($booklet?->booklet?->sample_pdf_media_id ?? '')) }}">
+                            <button class="btn btn--ghost btn--sm" type="button" data-open-media-picker="preview_pdf_media_id" data-media-type="pdf">انتخاب PDF از رسانه‌ها</button>
+                            <span class="field__hint" data-media-picker-selection="preview_pdf_media_id" hidden>فایل PDF انتخاب شده است.</span>
                             @if (($booklet?->booklet?->samplePdfMedia?->disk ?? null) === 'public' && ($booklet?->booklet?->samplePdfMedia?->id ?? null))
                                 <div class="mt-2">
                                     <a class="btn btn--ghost btn--sm" href="{{ route('media.stream', $booklet->booklet->samplePdfMedia->id) }}" target="_blank" rel="noopener">مشاهده نمونه</a>
                                 </div>
                             @endif
-                            @error('sample_pdf')
+                            @error('preview_pdf_media_id')
                                 <div class="field__error">{{ $message }}</div>
                             @enderror
                         </label>
 
                         <label class="field admin-file-field">
                             <span class="field__label">تصاویر پیش‌نمایش <span class="field__hint">چند تصویر از صفحات جزوه.</span></span>
-                            <input type="file" name="preview_images[]" accept="image/*" multiple>
+                            @foreach(($booklet?->booklet?->preview_image_media_ids ?? []) as $selectedPreviewImageId)
+                                <input type="hidden" name="preview_image_media_ids[]" value="{{ $selectedPreviewImageId }}">
+                            @endforeach
+                            <button class="btn btn--ghost btn--sm" type="button" data-open-media-picker="preview_image_media_ids[]" data-media-type="image">انتخاب تصاویر از رسانه‌ها</button>
+                            <span class="field__hint" data-media-picker-selection="preview_image_media_ids[]" hidden>تصاویر انتخاب شده‌اند.</span>
                             @php($previewImages = $previewImages ?? collect())
                             @if ($previewImages->isNotEmpty())
                                 <div class="mt-2" style="display: flex; gap: 8px; flex-wrap: wrap;">
@@ -118,10 +127,10 @@
                                     @endforeach
                                 </div>
                             @endif
-                            @error('preview_images')
+                            @error('preview_image_media_ids')
                                 <div class="field__error">{{ $message }}</div>
                             @enderror
-                            @error('preview_images.*')
+                            @error('preview_image_media_ids.*')
                                 <div class="field__error">{{ $message }}</div>
                             @enderror
                         </label>
@@ -212,4 +221,5 @@
             </div>
         </div>
     </section>
+@include('admin.partials.media-picker-modal')
 @endsection

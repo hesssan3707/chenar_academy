@@ -5,7 +5,9 @@
 @section('content')
     @php($placeholderThumb = asset('images/default_image.webp'))
     @php($thumbUrl = ($product->thumbnailMedia?->disk ?? null) === 'public' && ($product->thumbnailMedia?->path ?? null) ? route('media.stream', $product->thumbnailMedia->id) : $placeholderThumb)
-    @php($hasIntroVideo = ($product->type ?? null) === 'video' && (int) ($product->video?->preview_media_id ?? 0) > 0)
+    @php($previewVideoUrl = trim((string) ($product->video?->preview_video_url ?? '')))
+    @php($previewVideoEmbed = $previewVideoUrl !== '' ? \App\Support\VideoEmbedHelper::extractIframeSrc($previewVideoUrl) : null)
+    @php($hasIntroVideo = ($product->type ?? null) === 'video' && ($previewVideoUrl !== '' || (int) ($product->video?->preview_media_id ?? 0) > 0))
     @php($institutionTitle = $product->institutionCategory?->title)
     @php($categoryTitle = ($product->categories ?? collect())->firstWhere('type', (string) ($product->type ?? ''))?->title ?? ($product->categories ?? collect())->first()?->title)
     @php($publishedAtLabel = $product->published_at ? jdate($product->published_at)->format('Y/m/d') : null)
@@ -56,9 +58,13 @@
                                     <div class="detail-section__title">پیش‌نمایش ویدیو</div>
                                 </div>
                                 <div class="detail-section__body">
-                                    <video class="product-detail__video" controls preload="metadata" playsinline>
-                                        <source src="{{ route('products.preview', $product->slug) }}">
-                                    </video>
+                                    @if ($previewVideoEmbed)
+                                        <iframe src="{{ $previewVideoEmbed }}" title="{{ $product->title }} - preview" allowfullscreen loading="lazy" style="width: 100%; aspect-ratio: 16 / 9; border: 0; border-radius: 12px;"></iframe>
+                                    @elseif ($previewVideoUrl !== '' && \App\Support\VideoEmbedHelper::isDirectVideoUrl($previewVideoUrl))
+                                        <video class="product-detail__video" controls preload="metadata" playsinline><source src="{{ $previewVideoUrl }}"></video>
+                                    @else
+                                        <video class="product-detail__video" controls preload="metadata" playsinline><source src="{{ route('products.preview', $product->slug) }}"></video>
+                                    @endif
                                 </div>
                             </div>
                         @endif
@@ -177,9 +183,13 @@
                                         <div class="detail-section__title">پیش‌نمایش ویدیو</div>
                                     </div>
                                     <div class="detail-section__body">
-                                        <video class="product-detail__video" controls preload="metadata" playsinline>
-                                            <source src="{{ route('products.preview', $product->slug) }}">
-                                        </video>
+                                        @if ($previewVideoEmbed)
+                                            <iframe src="{{ $previewVideoEmbed }}" title="{{ $product->title }} - preview" allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen loading="lazy" style="width: 100%; aspect-ratio: 16 / 9; border: 0; border-radius: 12px;"></iframe>
+                                        @elseif ($previewVideoUrl !== '' && \App\Support\VideoEmbedHelper::isDirectVideoUrl($previewVideoUrl))
+                                            <video class="product-detail__video" controls preload="metadata" playsinline><source src="{{ $previewVideoUrl }}"></video>
+                                        @else
+                                            <video class="product-detail__video" controls preload="metadata" playsinline><source src="{{ route('products.preview', $product->slug) }}"></video>
+                                        @endif
                                     </div>
                                 </div>
                             @endif

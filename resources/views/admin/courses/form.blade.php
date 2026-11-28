@@ -90,6 +90,7 @@
                         @include('admin.partials.cover-image-field', [
                             'label' => 'کاور (تصویر)',
                             'mediaId' => $courseProduct?->thumbnail_media_id ?? null,
+                            'mediaPicker' => true,
                             'previewLabel' => 'پیش‌نمایش کاور دوره',
                         ])
                     </div>
@@ -187,7 +188,8 @@
                                                     <input type="text" dir="ltr" name="lessons[{{ $lesson->id }}][video_url]" placeholder="لینک یا کد embed آپارات" value="{{ old('lessons.'.$lesson->id.'.video_url', (string) ($lesson->video_url ?? '')) }}">
                                                 </td>
                                                 <td class="admin-nowrap">
-                                                    <input type="file" name="lessons[{{ $lesson->id }}][file]" accept="video/*">
+                                                    <input type="hidden" name="lessons[{{ $lesson->id }}][media_id]" value="{{ old('lessons.'.$lesson->id.'.media_id', (string) ($lesson->media_id ?? '')) }}">
+                                                    <button class="btn btn--ghost btn--sm" type="button" data-open-media-picker="lessons[{{ $lesson->id }}][media_id]" data-media-type="video">Select video</button>
                                                 </td>
                                                 <td class="admin-nowrap">
                                                     @php($deleteValue = (string) old('lessons.'.$lesson->id.'.delete', '0'))
@@ -244,7 +246,8 @@
                                                         <input type="text" dir="ltr" name="lessons[{{ $key }}][video_url]" placeholder="لینک یا کد embed آپارات" value="{{ old('lessons.'.$key.'.video_url', '') }}">
                                                     </td>
                                                     <td class="admin-nowrap">
-                                                        <input type="file" name="lessons[{{ $key }}][file]" accept="video/*">
+                                                        <input type="hidden" name="lessons[{{ $key }}][media_id]" value="{{ old('lessons.'.$key.'.media_id', '') }}">
+                                                        <button class="btn btn--ghost btn--sm" type="button" data-open-media-picker="lessons[{{ $key }}][media_id]" data-media-type="video">Select video</button>
                                                     </td>
                                                     <td class="admin-nowrap">
                                                         <button class="btn btn--ghost btn--sm" type="button" data-course-remove-lesson>حذف</button>
@@ -278,7 +281,8 @@
                                             <input type="text" dir="ltr" name="lessons[__KEY__][video_url]" placeholder="لینک یا کد embed آپارات" value="">
                                         </td>
                                         <td class="admin-nowrap">
-                                            <input type="file" name="lessons[__KEY__][file]" accept="video/*">
+                                            <input type="hidden" name="lessons[__KEY__][media_id]" value="">
+                                            <button class="btn btn--ghost btn--sm" type="button" data-open-media-picker="lessons[__KEY__][media_id]" data-media-type="video">Select video</button>
                                         </td>
                                         <td class="admin-nowrap">
                                             <button class="btn btn--ghost btn--sm" type="button" data-course-remove-lesson>حذف</button>
@@ -320,4 +324,5 @@
             </div>
         </div>
     </section>
+@include('admin.partials.media-picker-modal')
 @endsection

@@ -245,7 +245,7 @@ class CourseController extends Controller
                 Rule::when($request->input('discount_type') === 'percent', ['max:100']),
             ],
             'published_at' => ['nullable', 'string', 'max:32'],
-            'cover_image' => ['nullable', 'file', 'image', 'max:5120'],
+            'cover_media_id' => ['nullable', 'integer', Rule::exists('media', 'id')->where(fn ($query) => $query->where('mime_type', 'like', 'image/%'))],
             'remove_cover_image' => ['nullable', 'in:0,1'],
             'lessons' => ['nullable', 'array'],
             'lessons.*.title' => ['nullable', 'string', 'max:180'],
@@ -258,7 +258,7 @@ class CourseController extends Controller
                     $fail('لینک ویدیوی درس باید آدرس معتبر یا کد embed پشتیبانی‌شده باشد.');
                 }
             }],
-            'lessons.*.file' => ['nullable', 'file', 'max:1048576'],
+            'lessons.*.media_id' => ['nullable', 'integer', Rule::exists('media', 'id')->where(fn ($query) => $query->where('mime_type', 'like', 'video/%'))],
         ], $this->productValidationMessages(), $this->productValidationAttributes());
 
         if ($shouldPublish && ! $this->hasCourseLessonForPublishing($request, $product)) {
@@ -273,7 +273,7 @@ class CourseController extends Controller
         }
         $slug = $product?->slug ?: $this->uniqueProductSlug($baseSlug, null);
 
-        $thumbnailMedia = $this->storeUploadedMedia($request->file('cover_image'), 'public', 'uploads/covers');
+        $thumbnailMediaId = ($validated['cover_media_id'] ?? null) ?: null;
 
         $publishedAt = $this->parseDateTimeOrFail('published_at', $validated['published_at'] ?? null);
         if ($shouldPublish && $publishedAt === null) {
@@ -290,7 +290,7 @@ class CourseController extends Controller
             'discount_type' => isset($validated['discount_type']) && $validated['discount_type'] !== '' ? (string) $validated['discount_type'] : null,
             'discount_value' => ($validated['discount_value'] ?? null) !== null && (string) $validated['discount_value'] !== '' ? (int) $validated['discount_value'] : null,
             'published_at' => $status === 'published' ? $publishedAt : null,
-            'thumbnail_media_id' => $thumbnailMedia?->id,
+            'thumbnail_media_id' => $thumbnailMediaId,
             'remove_cover_image' => $request->boolean('remove_cover_image'),
             'institution_category_id' => isset($validated['institution_category_id']) ? (int) $validated['institution_category_id'] : null,
             'category_id' => isset($validated['category_id']) ? (int) $validated['category_id'] : null,
@@ -355,19 +355,7 @@ class CourseController extends Controller
             $videoUrl = trim((string) ($lessonRow['video_url'] ?? ''));
             $videoUrl = $videoUrl !== '' ? $videoUrl : null;
 
-            $uploadedFile = $request->file("lessons.$key.file");
-            if ($uploadedFile !== null && ! ($uploadedFile instanceof UploadedFile)) {
-                $uploadedFile = null;
-            }
-            if ($uploadedFile === null && isset($lessonRow['file']) && $lessonRow['file'] instanceof UploadedFile) {
-                $uploadedFile = $lessonRow['file'];
-            }
-
-            if ($uploadedFile && $videoUrl) {
-                throw ValidationException::withMessages([
-                    "lessons.$key.video_url" => ['برای هر درس، فقط یکی از لینک ویدیو یا فایل ویدیو را وارد کنید.'],
-                ]);
-            }
+            $selectedMediaId = isset($lessonRow['media_id']) && is_numeric($lessonRow['media_id']) ? (int) $lessonRow['media_id'] : null;
 
             $lessonId = isset($lessonRow['id']) && is_numeric($lessonRow['id']) ? (int) $lessonRow['id'] : null;
             $lesson = $lessonId ? CourseLesson::query()->find($lessonId) : null;
@@ -390,27 +378,20 @@ class CourseController extends Controller
                     'is_preview' => $isPreview,
                 ];
 
-                $finalMediaId = $removeMedia ? null : ((int) ($lesson->media_id ?? 0) ?: null);
+                $finalMediaId = $removeMedia ? null : ($selectedMediaId ?: ((int) ($lesson->media_id ?? 0) ?: null));
                 $finalVideoUrl = array_key_exists('video_url', $lessonRow)
                     ? $videoUrl
                     : (trim((string) ($lesson->video_url ?? '')) !== '' ? trim((string) $lesson->video_url) : null);
                 $finalDurationSeconds = $finalMediaId !== null ? (int) ($lesson->duration_seconds ?? 0) : null;
 
-                if ($uploadedFile) {
-                    $media = $this->storeUploadedMedia($uploadedFile, 'local', 'protected/course-lessons');
-                    if ($media) {
-                        $finalMediaId = $media->id;
-                        $finalVideoUrl = null;
-                        $finalDurationSeconds = $this->extractVideoDurationSecondsOrFail($media);
-                    }
-                } elseif ($finalVideoUrl !== null) {
-                    $finalMediaId = null;
-                    $finalDurationSeconds = null;
+                if ($finalMediaId !== null && $selectedMediaId !== null && $selectedMediaId !== (int) ($lesson->media_id ?? 0)) {
+                    $media = Media::query()->findOrFail($selectedMediaId);
+                    $finalDurationSeconds = $this->extractVideoDurationSecondsOrFail($media);
                 }
 
                 $hasMediaSource = $finalMediaId !== null;
                 $hasUrlSource = $finalVideoUrl !== null;
-                if (($hasMediaSource && $hasUrlSource) || (! $hasMediaSource && ! $hasUrlSource)) {
+                if (! $hasMediaSource && ! $hasUrlSource) {
                     if ($isDraft && ! $hasMediaSource && ! $hasUrlSource) {
                         $payload['media_id'] = null;
                         $payload['video_url'] = null;
@@ -440,18 +421,12 @@ class CourseController extends Controller
                 continue;
             }
 
-            $hasAnyInput = $title !== '' || $uploadedFile !== null || $videoUrl !== null;
+            $hasAnyInput = $title !== '' || $selectedMediaId !== null || $videoUrl !== null;
             if (! $hasAnyInput) {
                 continue;
             }
 
-            if ($uploadedFile && $videoUrl !== null) {
-                throw ValidationException::withMessages([
-                    "lessons.$key.video_url" => ['برای هر درس، فقط یکی از لینک ویدیو یا فایل ویدیو را وارد کنید.'],
-                ]);
-            }
-
-            if (! $uploadedFile && $videoUrl === null) {
+            if ($selectedMediaId === null && $videoUrl === null) {
                 if ($isDraft) {
                     continue;
                 }
@@ -467,14 +442,11 @@ class CourseController extends Controller
                 ]);
             }
 
-            $mediaId = null;
+            $mediaId = $selectedMediaId;
             $durationSeconds = null;
-            if ($uploadedFile) {
-                $media = $this->storeUploadedMedia($uploadedFile, 'local', 'protected/course-lessons');
-                if ($media) {
-                    $mediaId = $media->id;
-                    $durationSeconds = $this->extractVideoDurationSecondsOrFail($media);
-                }
+            if ($mediaId !== null) {
+                $media = Media::query()->findOrFail($mediaId);
+                $durationSeconds = $this->extractVideoDurationSecondsOrFail($media);
             }
 
             CourseLesson::query()->create([
@@ -526,7 +498,7 @@ class CourseController extends Controller
 
             $title = trim((string) ($lesson['title'] ?? ''));
             $url = trim((string) ($lesson['video_url'] ?? ''));
-            if ($title !== '' && ($url !== '' || $request->hasFile("lessons.$key.file"))) {
+            if ($title !== '' && ($url !== '' || ! empty($lesson['media_id']))) {
                 return true;
             }
         }

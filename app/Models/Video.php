@@ -20,6 +20,7 @@ class Video extends Model
         'product_id',
         'media_id',
         'video_url',
+        'preview_video_url',
         'preview_media_id',
         'duration_seconds',
         'meta',
