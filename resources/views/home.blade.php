@@ -27,7 +27,7 @@
                         @if(isset($purchasedProducts) && $purchasedProducts->isNotEmpty())
                             @foreach($purchasedProducts as $product)
                                 <a href="{{ route('panel.library.show', $product->slug) }}" class="card-product card-product--home">
-                                    @php($thumbUrl = $product->thumbnail_url ?? $placeholderThumb)
+                                    @php($thumbUrl = (($product->thumbnailMedia?->disk ?? null) === 'public' && ($product->thumbnailMedia?->id ?? null)) ? route('media.stream', $product->thumbnailMedia->id) : $placeholderThumb)
                                     <div class="spa-cover">
                                         <img src="{{ $thumbUrl }}" alt="{{ $product->title }}" loading="lazy" onerror="this.onerror=null;this.src='{{ $placeholderThumb }}';">
                                     </div>
@@ -52,7 +52,7 @@
                         @if(isset($bestSellers) && $bestSellers->isNotEmpty())
                             @foreach ($bestSellers as $item)
                                 <a href="{{ $item->type === 'course' ? route('courses.show', $item->slug) : route('products.show', $item->slug) }}" class="card-product card-product--home">
-                                    @php($thumbUrl = ($item->thumbnailMedia?->disk ?? null) === 'public' && ($item->thumbnailMedia?->path ?? null) ? Storage::disk('public')->url($item->thumbnailMedia->path) : $placeholderThumb)
+                                    @php($thumbUrl = (($item->thumbnailMedia?->disk ?? null) === 'public' && ($item->thumbnailMedia?->id ?? null)) ? route('media.stream', $item->thumbnailMedia->id) : $placeholderThumb)
                                     <div class="spa-cover">
                                         <img src="{{ $thumbUrl }}" alt="{{ $item->title }}" loading="lazy" onerror="this.onerror=null;this.src='{{ $placeholderThumb }}';">
                                         <div class="absolute top-0 left-0 right-0 flex gap-2 p-2">
@@ -76,10 +76,10 @@
                                             @if($item->hasDiscount())
                                                 <div class="home-price-stack home-price-stack--discount">
                                                     <span class="text-xs text-muted line-through">{{ number_format($originalPrice) }}</span>
-                                                    <span class="text-brand font-bold home-price-amount">{{ number_format($finalPrice) }} <span class="text-xs">{{ $currencyUnit }}</span></span>
+                                                    <span class="text-brand font-bold home-price-amount">{{ $item->isFree() ? 'رایگان' : number_format($finalPrice).' '.$currencyUnit }}</span>
                                                 </div>
                                             @else
-                                                <span class="text-brand font-bold">{{ number_format($finalPrice) }} <span class="text-xs">{{ $currencyUnit }}</span></span>
+                                                <span class="text-brand font-bold">{{ $item->isFree() ? 'رایگان' : number_format($finalPrice).' '.$currencyUnit }}</span>
                                             @endif
                                         </div>
                                         <span class="btn btn--secondary btn--sm w-full">مشاهده جزئیات</span>
@@ -102,11 +102,14 @@
             </div>
 
             <div class="home-row">
-                <h2 class="home-row__title">جدیدترین‌ها</h2>
+                <div class="home-row__head">
+                    <h2 class="home-row__title">جدیدترین‌ها</h2>
+                    <a class="btn btn--ghost btn--sm" href="{{ route('products.index') }}">مشاهده همه محصولات</a>
+                </div>
                 <div class="h-scroll-container">
-                    @foreach ($latestProducts as $item)
+                    @forelse ($latestProducts as $item)
                         <a href="{{ $item->type === 'course' ? route('courses.show', $item->slug) : route('products.show', $item->slug) }}" class="card-product card-product--home">
-                            @php($thumbUrl = ($item->thumbnailMedia?->disk ?? null) === 'public' && ($item->thumbnailMedia?->path ?? null) ? Storage::disk('public')->url($item->thumbnailMedia->path) : $placeholderThumb)
+                            @php($thumbUrl = (($item->thumbnailMedia?->disk ?? null) === 'public' && ($item->thumbnailMedia?->id ?? null)) ? route('media.stream', $item->thumbnailMedia->id) : $placeholderThumb)
                             <div class="spa-cover">
                                 <img src="{{ $thumbUrl }}" alt="{{ $item->title }}" loading="lazy" onerror="this.onerror=null;this.src='{{ $placeholderThumb }}';">
                                 <div class="absolute top-0 left-0 right-0 flex gap-2 p-2">
@@ -130,16 +133,26 @@
                                     @if($item->hasDiscount())
                                         <div class="home-price-stack home-price-stack--discount">
                                             <span class="text-xs text-muted line-through">{{ number_format($originalPrice) }}</span>
-                                            <span class="text-brand font-bold home-price-amount">{{ number_format($finalPrice) }} <span class="text-xs">{{ $currencyUnit }}</span></span>
+                                            <span class="text-brand font-bold home-price-amount">{{ $item->isFree() ? 'رایگان' : number_format($finalPrice).' '.$currencyUnit }}</span>
                                         </div>
                                     @else
-                                        <span class="text-brand font-bold">{{ number_format($finalPrice) }} <span class="text-xs">{{ $currencyUnit }}</span></span>
+                                        <span class="text-brand font-bold">{{ $item->isFree() ? 'رایگان' : number_format($finalPrice).' '.$currencyUnit }}</span>
                                     @endif
                                 </div>
                                 <span class="btn btn--secondary btn--sm w-full">مشاهده جزئیات</span>
                             </div>
                         </a>
-                    @endforeach
+                    @empty
+                        <a href="{{ route('products.index') }}" class="card-product card-product--home">
+                            <div class="spa-cover">
+                                <img src="{{ $placeholderThumb }}" alt="جدیدترین‌ها" loading="lazy" onerror="this.onerror=null;this.src='{{ $placeholderThumb }}';">
+                            </div>
+                            <h3 class="card-product__title">هنوز محصولی برای نمایش وجود ندارد</h3>
+                            <div class="card-product__cta">
+                                <span class="btn btn--primary btn--sm w-full">مشاهده محصولات</span>
+                            </div>
+                        </a>
+                    @endforelse
                 </div>
             </div>
 

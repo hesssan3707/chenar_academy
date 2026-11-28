@@ -16,6 +16,41 @@ class Controller extends BaseController
 {
     use AuthorizesRequests, ValidatesRequests;
 
+    protected function productValidationMessages(): array
+    {
+        return [
+            'required' => 'فیلد :attribute الزامی است.',
+            'required_with' => 'فیلد :attribute الزامی است.',
+            'integer' => 'فیلد :attribute باید عدد صحیح باشد.',
+            'numeric' => 'فیلد :attribute باید عدد باشد.',
+            'min' => ['numeric' => 'مقدار :attribute نباید کمتر از :min باشد.', 'file' => 'حجم :attribute نباید کمتر از :min کیلوبایت باشد.', 'string' => ':attribute باید دست‌کم :min نویسه باشد.', 'array' => ':attribute باید دست‌کم :min مورد داشته باشد.'],
+            'max' => ['numeric' => 'مقدار :attribute نباید بیشتر از :max باشد.', 'file' => 'حجم :attribute نباید بیشتر از :max کیلوبایت باشد.', 'string' => ':attribute نباید بیشتر از :max نویسه باشد.', 'array' => ':attribute نباید بیشتر از :max مورد داشته باشد.'],
+            'string' => ':attribute باید متن باشد.',
+            'file' => ':attribute باید فایل باشد.',
+            'uploaded' => 'بارگذاری :attribute انجام نشد؛ حجم فایل یا تنظیمات سرور را بررسی کنید.',
+            'image' => ':attribute باید تصویر باشد.',
+            'mimes' => 'فرمت فایل :attribute باید یکی از این موارد باشد: :values.',
+            'url' => 'لینک واردشده برای :attribute معتبر نیست.',
+            'exists' => 'مورد انتخاب‌شده برای :attribute معتبر نیست.',
+            'in' => 'مقدار انتخاب‌شده برای :attribute معتبر نیست.',
+            'array' => ':attribute باید فهرست معتبری باشد.',
+            'prohibits' => 'هم‌زمان نمی‌توان :attribute و :other را وارد کرد.',
+        ];
+    }
+
+    protected function productValidationAttributes(): array
+    {
+        return [
+            'title' => 'عنوان', 'institution_category_id' => 'نوع دانشگاه', 'category_id' => 'دسته‌بندی',
+            'description' => 'توضیحات', 'excerpt' => 'خلاصه', 'base_price' => 'قیمت', 'sale_price' => 'قیمت فروش',
+            'discount_type' => 'نوع تخفیف', 'discount_value' => 'مقدار تخفیف', 'published_at' => 'زمان انتشار',
+            'cover_image' => 'تصویر کاور', 'video_url' => 'لینک ویدیو', 'video_file' => 'فایل ویدیو',
+            'preview_video' => 'ویدیوی پیش‌نمایش', 'booklet_file' => 'فایل PDF جزوه', 'sample_pdf' => 'PDF نمونه',
+            'preview_images' => 'تصاویر پیش‌نمایش', 'lessons' => 'درس‌های دوره', 'lessons.*.title' => 'عنوان درس',
+            'lessons.*.video_url' => 'لینک ویدیوی درس', 'lessons.*.file' => 'فایل ویدیوی درس',
+        ];
+    }
+
     protected function passwordPolicyRegex(): string
     {
         return '/^(?=.*[A-Za-z])(?=.*\\d)[A-Za-z\\d]{6,120}$/';

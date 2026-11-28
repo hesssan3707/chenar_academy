@@ -47,6 +47,7 @@ class VideoController extends Controller
             'video' => new Video([
                 'duration_seconds' => null,
             ]),
+            'previewVideoMaxKb' => $this->previewVideoMaxKilobytes(),
             'institutions' => Category::query()
                 ->where('type', 'institution')
                 ->where('is_active', true)
@@ -74,8 +75,8 @@ class VideoController extends Controller
             'slug' => $validated['slug'],
             'excerpt' => $validated['excerpt'],
             'description' => null,
-            'thumbnail_media_id' => $validated['thumbnail_media_id'],
-            'institution_category_id' => $validated['institution_category_id'],
+            'thumbnail_media_id' => $validated['thumbnail_media_id'] ?? null,
+            'institution_category_id' => $validated['institution_category_id'] ?? null,
             'status' => $validated['status'],
             'base_price' => $validated['base_price'],
             'sale_price' => $validated['sale_price'],
@@ -125,11 +126,13 @@ class VideoController extends Controller
             'product_id' => $product->id,
             'duration_seconds' => null,
         ]);
+        $videoModel->loadMissing('previewMedia');
 
         return view('admin.videos.form', [
             'title' => 'ویرایش ویدیو',
             'videoProduct' => $product,
             'video' => $videoModel,
+            'previewVideoMaxKb' => $this->previewVideoMaxKilobytes(),
             'institutions' => Category::query()
                 ->where('type', 'institution')
                 ->where('is_active', true)
@@ -174,6 +177,7 @@ class VideoController extends Controller
 
         $videoPayload = [
             'meta' => [],
+            'preview_media_id' => $validated['preview_media_id'],
         ];
         $videoPayload['video_url'] = $validated['video_url'];
 
@@ -186,10 +190,6 @@ class VideoController extends Controller
         if (($validated['video_url'] ?? null) !== null) {
             $videoPayload['media_id'] = null;
             $videoPayload['duration_seconds'] = null;
-        }
-
-        if (($validated['preview_media_id'] ?? null) !== null) {
-            $videoPayload['preview_media_id'] = $validated['preview_media_id'];
         }
 
         Video::query()->updateOrCreate(['product_id' => $product->id], $videoPayload);
@@ -221,7 +221,7 @@ class VideoController extends Controller
         $intent = trim((string) $request->input('intent', ''));
 
         $inputStatus = trim((string) $request->input('status', ''));
-        $shouldPublish = $intent === 'publish' || ($intent === '' && $inputStatus === 'published');
+        $shouldPublish = $intent === 'publish' || ($intent !== 'draft' && ($inputStatus === 'published' || $product?->status === 'published'));
 
         $status = match ($intent) {
             'publish' => 'published',
@@ -235,16 +235,19 @@ class VideoController extends Controller
 
         $existingVideoMediaId = null;
         $existingVideoUrl = null;
+        $existingPreviewMediaId = null;
         if ($product && $product->exists) {
-            $existingVideoMediaId = Video::query()->where('product_id', $product->id)->value('media_id');
-            $existingVideoUrl = Video::query()->where('product_id', $product->id)->value('video_url');
+            $existingVideo = Video::query()->where('product_id', $product->id)->first();
+            $existingVideoMediaId = $existingVideo?->media_id;
+            $existingVideoUrl = $existingVideo?->video_url;
+            $existingPreviewMediaId = $existingVideo?->preview_media_id;
         }
 
         $rules = [
             'title' => ['required', 'string', 'max:180'],
             'excerpt' => ['nullable', 'string', 'max:500'],
-            'institution_category_id' => ['required', 'integer', 'min:1', Rule::exists('categories', 'id')->where('category_type_id', Category::typeId('institution'))],
-            'category_id' => ['required', 'integer', 'min:1', Rule::exists('categories', 'id')->where('category_type_id', Category::typeId('video'))],
+            'institution_category_id' => [$shouldPublish ? 'required' : 'nullable', 'integer', 'min:1', Rule::exists('categories', 'id')->where('category_type_id', Category::typeId('institution'))],
+            'category_id' => [$shouldPublish ? 'required' : 'nullable', 'integer', 'min:1', Rule::exists('categories', 'id')->where('category_type_id', Category::typeId('video'))],
             'status' => ['nullable', 'string', Rule::in(['draft', 'published'])],
             'base_price' => [$shouldPublish ? 'required' : 'nullable', 'integer', 'min:0', 'max:2000000000'],
             'sale_price' => ['nullable', 'integer', 'min:0', 'max:2000000000', 'prohibits:discount_type,discount_value'],
@@ -260,19 +263,22 @@ class VideoController extends Controller
             ],
             'published_at' => ['nullable', 'string', 'max:32'],
             'cover_image' => ['nullable', 'file', 'image', 'max:5120'],
-            'preview_video' => ['nullable', 'file', 'max:102400'],
+            'preview_video' => ['nullable', 'file', 'max:'.$this->previewVideoMaxKilobytes()],
+            'preview_media_id' => ['nullable', 'integer', Rule::exists('media', 'id')->where(function ($query) {
+                $query->where('mime_type', 'like', 'video/%');
+            })],
             'remove_cover_image' => ['nullable', 'in:0,1'],
             'remove_preview_video' => ['nullable', 'in:0,1'],
             'remove_video_file' => ['nullable', 'in:0,1'],
             'video_url' => ['nullable', 'string', 'max:2048', function ($attribute, $value, $fail) {
                 if ($value && !$this->isValidVideoSourceOrIframe($value)) {
-                    $fail('فیلد لینک ویدیو باید یک URL معتبر یا کد iframe معتبر باشد.');
+                    $fail('لینک ویدیو باید یک آدرس معتبر یا کد embed پشتیبانی‌شده باشد.');
                 }
             }, 'prohibits:video_file'],
             'video_file' => ['nullable', 'file', 'max:1048576', 'prohibits:video_url'],
         ];
 
-        $validated = $request->validate($rules);
+        $validated = $request->validate($rules, $this->productValidationMessages(), $this->productValidationAttributes());
 
         $baseSlug = Str::slug((string) $validated['title'], '-');
         if ($baseSlug === '') {
@@ -284,9 +290,9 @@ class VideoController extends Controller
             set_time_limit(0);
         }
 
-        $thumbnailMedia = $this->storeUploadedMedia($request->file('cover_image'), 'public', 'uploads/covers');
-        $previewMedia = $this->storeUploadedMedia($request->file('preview_video'), 'videos', 'protected/previews');
-        $fullMedia = $this->storeUploadedMedia($request->file('video_file'), 'videos', 'protected/videos');
+        $thumbnailMedia = $this->storeUploadedMedia($request->file('cover_image'), 'public', 'uploads/covers', 'cover_image');
+        $previewMedia = $this->storeUploadedMedia($request->file('preview_video'), 'videos', 'protected/previews', 'preview_video');
+        $fullMedia = $this->storeUploadedMedia($request->file('video_file'), 'videos', 'protected/videos', 'video_file');
 
         $videoUrl = null;
         if ($request->has('video_url')) {
@@ -294,6 +300,12 @@ class VideoController extends Controller
             $videoUrl = $videoUrl !== '' ? $videoUrl : null;
         } elseif (is_string($existingVideoUrl) && trim($existingVideoUrl) !== '') {
             $videoUrl = trim($existingVideoUrl);
+        }
+
+        if ($shouldPublish && ! $request->hasFile('video_file') && ! $videoUrl && ! $existingVideoMediaId) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'video_url' => ['برای انتشار ویدیو، لینک معتبر یا فایل ویدیویی وارد کنید.'],
+            ]);
         }
 
         $publishedAt = $this->parseDateTimeOrFail('published_at', $validated['published_at'] ?? null);
@@ -313,11 +325,11 @@ class VideoController extends Controller
             'published_at' => $status === 'published' ? $publishedAt : null,
             'thumbnail_media_id' => $thumbnailMedia?->id,
             'remove_cover_image' => $request->boolean('remove_cover_image'),
-            'preview_media_id' => $previewMedia?->id,
+            'preview_media_id' => $previewMedia?->id ?? ($request->boolean('remove_preview_video') ? null : (($validated['preview_media_id'] ?? null) ?: $existingPreviewMediaId)),
             'media_id' => $fullMedia?->id,
             'video_url' => $videoUrl,
-            'institution_category_id' => (int) $validated['institution_category_id'],
-            'category_id' => (int) $validated['category_id'],
+            'institution_category_id' => isset($validated['institution_category_id']) ? (int) $validated['institution_category_id'] : null,
+            'category_id' => isset($validated['category_id']) ? (int) $validated['category_id'] : null,
         ];
     }
 
@@ -423,13 +435,18 @@ class VideoController extends Controller
         return $slug;
     }
 
-    private function storeUploadedMedia(?UploadedFile $file, string $disk, string $directory): ?Media
+    private function storeUploadedMedia(?UploadedFile $file, string $disk, string $directory, string $fieldName): ?Media
     {
         if (! $file) {
             return null;
         }
 
         $path = $file->store($directory, $disk);
+        if (! is_string($path) || trim($path) === '') {
+            throw ValidationException::withMessages([
+                $fieldName => ['ذخیرهٔ فایل انجام نشد. اتصال فضای ذخیره‌سازی را بررسی و دوباره تلاش کنید.'],
+            ]);
+        }
 
         return Media::query()->create([
             'uploaded_by_user_id' => request()->user()?->id,
@@ -444,6 +461,38 @@ class VideoController extends Controller
             'duration_seconds' => null,
             'meta' => [],
         ]);
+    }
+
+    private function previewVideoMaxKilobytes(): int
+    {
+        $limits = [100 * 1024];
+        foreach (['upload_max_filesize', 'post_max_size'] as $setting) {
+            $bytes = $this->iniSizeInBytes((string) ini_get($setting));
+            if ($bytes > 0) {
+                $limits[] = max(1, (int) floor($bytes / 1024));
+            }
+        }
+
+        return min($limits);
+    }
+
+    private function iniSizeInBytes(string $value): int
+    {
+        $value = trim($value);
+        if ($value === '') {
+            return 0;
+        }
+
+        $unit = strtolower(substr($value, -1));
+        $number = (float) $value;
+        $multiplier = match ($unit) {
+            'g' => 1024 ** 3,
+            'm' => 1024 ** 2,
+            'k' => 1024,
+            default => 1,
+        };
+
+        return (int) floor($number * $multiplier);
     }
 
     private function resolveLocalDiskPath(string $disk, string $path): ?string
@@ -467,25 +516,6 @@ class VideoController extends Controller
      */
     private function isValidVideoSourceOrIframe(string $value): bool
     {
-        $trimmed = trim($value);
-        if (empty($trimmed)) {
-            return false;
-        }
-
-        // Check if it's an iframe embed code
-        if (stripos($trimmed, '<iframe') === 0 || stripos($trimmed, '< iframe') === 0) {
-            // Validate iframe tag
-            if (preg_match('/<\s*iframe\s+[^>]*src\s*=\s*["\']?([^"\'>\s]+)["\']?[^>]*><\s*\/\s*iframe\s*>/i', $trimmed)) {
-                return true;
-            }
-            // Also accept iframe without closing tag (user might paste incomplete)
-            if (preg_match('/<\s*iframe\s+[^>]*src\s*=\s*["\']?([^"\'>\s]+)["\']?/i', $trimmed)) {
-                return true;
-            }
-            return false;
-        }
-
-        // Otherwise, validate as URL
-        return filter_var($trimmed, FILTER_VALIDATE_URL) !== false;
+        return VideoEmbedHelper::isValidSource($value);
     }
 }

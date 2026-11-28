@@ -25,7 +25,7 @@
                 <form method="post"
                     action="{{ $isEdit ? route('admin.courses.update', $courseProduct->id) : route('admin.courses.store') }}"
                     enctype="multipart/form-data"
-                    class="stack stack--sm"
+                    class="stack stack--sm admin-catalog-product-form"
                     id="course-form"
                     data-discount-unit-form
                     data-currency-unit="{{ $commerceCurrencyLabel ?? 'ریال' }}">
@@ -48,7 +48,7 @@
                         <label class="field">
                             <span class="field__label">نوع دانشگاه</span>
                             @php($institutionValue = old('institution_category_id', (string) ($courseProduct->institution_category_id ?? '')))
-                            <select name="institution_category_id" required>
+                            <select name="institution_category_id">
                                 <option value="" @selected($institutionValue === '')>—</option>
                                 @foreach ($institutions as $institution)
                                     <option value="{{ $institution->id }}" @selected((string) $institution->id === (string) $institutionValue)>
@@ -64,7 +64,7 @@
                         <label class="field">
                             <span class="field__label">دسته‌بندی</span>
                             @php($categoryValue = old('category_id', (string) ($isEdit ? ($courseProduct?->categories()->where('type', 'course')->value('categories.id') ?? '') : '')))
-                            <select name="category_id" required>
+                            <select name="category_id">
                                 <option value="" @selected($categoryValue === '')>—</option>
                                 @foreach ($categories as $category)
                                     <option value="{{ $category->id }}" @selected((string) $category->id === (string) $categoryValue)>
@@ -77,7 +77,6 @@
                             @enderror
                         </label>
                     </div>
-
                     <div class="grid admin-grid-2 admin-grid-2--flush">
                         <label class="field">
                             <span class="field__label">زمان انتشار</span>
@@ -87,6 +86,13 @@
                             @enderror
                         </label>
                     </div>
+                    <div class="grid admin-grid-2 admin-grid-2--flush">
+                        @include('admin.partials.cover-image-field', [
+                            'label' => 'کاور (تصویر)',
+                            'mediaId' => $courseProduct?->thumbnail_media_id ?? null,
+                            'previewLabel' => 'پیش‌نمایش کاور دوره',
+                        ])
+                    </div>
 
                     <label class="field">
                         <span class="field__label">توضیحات</span>
@@ -95,6 +101,7 @@
                             <div class="field__error">{{ $message }}</div>
                         @enderror
                     </label>
+
 
                     <div class="grid admin-grid-2 admin-grid-2--flush">
                         <label class="field">
@@ -108,14 +115,6 @@
                                 <div class="field__error">{{ $message }}</div>
                             @enderror
                         </label>
-                    </div>
-
-                    <div class="grid admin-grid-2 admin-grid-2--flush">
-                        @include('admin.partials.cover-image-field', [
-                            'label' => 'کاور (تصویر)',
-                            'mediaId' => $courseProduct?->thumbnail_media_id ?? null,
-                            'previewLabel' => 'پیش‌نمایش کاور دوره',
-                        ])
                     </div>
 
                     <div class="grid admin-grid-2 admin-grid-2--flush">
@@ -185,7 +184,7 @@
                                                     </label>
                                                 </td>
                                                 <td class="admin-min-w-260">
-                                                    <input type="url" dir="ltr" name="lessons[{{ $lesson->id }}][video_url]" value="{{ old('lessons.'.$lesson->id.'.video_url', (string) ($lesson->video_url ?? '')) }}">
+                                                    <input type="text" dir="ltr" name="lessons[{{ $lesson->id }}][video_url]" placeholder="لینک یا کد embed آپارات" value="{{ old('lessons.'.$lesson->id.'.video_url', (string) ($lesson->video_url ?? '')) }}">
                                                 </td>
                                                 <td class="admin-nowrap">
                                                     <input type="file" name="lessons[{{ $lesson->id }}][file]" accept="video/*">
@@ -242,7 +241,7 @@
                                                         </label>
                                                     </td>
                                                     <td class="admin-min-w-260">
-                                                        <input type="url" dir="ltr" name="lessons[{{ $key }}][video_url]" value="{{ old('lessons.'.$key.'.video_url', '') }}">
+                                                        <input type="text" dir="ltr" name="lessons[{{ $key }}][video_url]" placeholder="لینک یا کد embed آپارات" value="{{ old('lessons.'.$key.'.video_url', '') }}">
                                                     </td>
                                                     <td class="admin-nowrap">
                                                         <input type="file" name="lessons[{{ $key }}][file]" accept="video/*">
@@ -276,7 +275,7 @@
                                             </label>
                                         </td>
                                         <td class="admin-min-w-260">
-                                            <input type="url" dir="ltr" name="lessons[__KEY__][video_url]" value="">
+                                            <input type="text" dir="ltr" name="lessons[__KEY__][video_url]" placeholder="لینک یا کد embed آپارات" value="">
                                         </td>
                                         <td class="admin-nowrap">
                                             <input type="file" name="lessons[__KEY__][file]" accept="video/*">

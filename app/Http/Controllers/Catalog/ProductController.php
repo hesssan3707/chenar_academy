@@ -31,6 +31,10 @@ class ProductController extends Controller
             }
         }
 
+        if (! in_array($type, ['note', 'video'], true)) {
+            $type = 'all';
+        }
+
         $categorySlug = $request->query('category');
 
         $query = Product::query()
@@ -44,6 +48,11 @@ class ProductController extends Controller
             } elseif ($type === 'video') {
                 $query->whereIn('type', ['video', 'course']);
             }
+        }
+
+        $search = trim((string) $request->query('q', ''));
+        if ($search !== '') {
+            $query->where('title', 'like', '%'.$search.'%');
         }
 
         $categories = collect();
@@ -122,47 +131,36 @@ class ProductController extends Controller
             }
         }
 
-        if ($type && in_array($type, ['note', 'video'], true) && ! $activeCategory) {
-            $latestProducts = collect();
-            if ($type === 'video') {
-                $latestProducts = Product::query()
-                    ->where('status', 'published')
-                    ->whereIn('type', ['video', 'course'])
-                    ->orderByDesc('published_at')
-                    ->with(['thumbnailMedia', 'institutionCategory'])
-                    ->limit(10)
-                    ->get();
-            } elseif ($type === 'note') {
-                $latestProducts = Product::query()
-                    ->where('status', 'published')
-                    ->where('type', 'note')
-                    ->orderByDesc('published_at')
-                    ->with(['thumbnailMedia', 'institutionCategory'])
-                    ->limit(10)
-                    ->get();
-            }
+        if (! $activeCategory) {
+            $products = $query
+                ->with(['thumbnailMedia', 'institutionCategory'])
+                ->paginate(12)
+                ->withQueryString();
 
             $purchasedProductIds = [];
-            if (auth()->check()) {
-                $user = auth()->user();
-                if ($user instanceof \App\Models\User) {
-                    $purchasedProductIds = $user
-                        ->productAccesses()
-                        ->where(function ($query) {
-                            $query->whereNull('expires_at')->orWhere('expires_at', '>', now());
-                        })
-                        ->pluck('product_id')
-                        ->all();
-                }
+            if ($request->user()) {
+                $purchasedProductIds = $request->user()
+                    ->productAccesses()
+                    ->whereIn('product_id', $products->getCollection()->pluck('id')->all())
+                    ->where(function ($query) {
+                        $query->whereNull('expires_at')->orWhere('expires_at', '>', now());
+                    })
+                    ->pluck('product_id')
+                    ->all();
             }
 
-            return view('catalog.products.index', [
-                'products' => $latestProducts,
+            $viewData = [
+                'products' => $products,
                 'activeType' => $type,
-                'categories' => $categories,
-                'activeInstitution' => $activeInstitution,
-                'activeCategory' => $activeCategory,
                 'purchasedProductIds' => $purchasedProductIds,
+                'q' => $search,
+            ];
+
+            if ($request->header('X-Products-All-Partial') === '1') {
+                return view('catalog.products.partials.all_results', $viewData);
+            }
+
+            return view('catalog.products.all', $viewData + [
                 'spaPageBackgroundGroup' => $type === 'video' ? 'videos' : ($type === 'note' ? 'booklets' : 'other'),
             ]);
         }
@@ -220,7 +218,7 @@ class ProductController extends Controller
         $product = Product::query()
             ->where('slug', $slug)
             ->whereIn('type', ['note', 'video'])
-            ->with(['thumbnailMedia', 'previewPdfMedia', 'parts', 'video.media', 'video.previewMedia', 'institutionCategory', 'categories'])
+            ->with(['thumbnailMedia', 'booklet.samplePdfMedia', 'booklet.fileMedia', 'parts', 'video.media', 'video.previewMedia', 'institutionCategory', 'categories'])
             ->firstOrFail();
 
         $user = request()->user();
@@ -270,7 +268,7 @@ class ProductController extends Controller
         }
 
         $previewImages = collect();
-        $previewIds = $product->preview_image_media_ids;
+        $previewIds = $product->booklet?->preview_image_media_ids;
         if (is_array($previewIds) && $previewIds !== []) {
             $ids = array_values(array_map('intval', $previewIds));
             $mediaById = Media::query()->whereIn('id', $ids)->get()->keyBy('id');
@@ -280,6 +278,7 @@ class ProductController extends Controller
         return view('catalog.products.show', [
             'product' => $product,
             'isPurchased' => $isPurchased,
+            'canViewContent' => $isPurchased || $product->isFree(),
             'currencyUnit' => $product->currency ?: $this->commerceCurrency(),
             'previewImages' => $previewImages,
             'reviewsArePublic' => $reviewsArePublic,
@@ -308,6 +307,18 @@ class ProductController extends Controller
         $stream = Storage::disk($media->disk)->readStream($media->path);
         abort_if(! is_resource($stream), 404);
 
+        $contentType = strtolower(trim((string) $media->mime_type));
+        if (! str_starts_with($contentType, 'video/')) {
+            $extension = strtolower(pathinfo((string) $media->original_name, PATHINFO_EXTENSION));
+            $contentType = match ($extension) {
+                'webm' => 'video/webm',
+                'mov' => 'video/quicktime',
+                'avi' => 'video/x-msvideo',
+                'mkv' => 'video/x-matroska',
+                default => 'video/mp4',
+            };
+        }
+
         return response()->stream(function () use ($stream) {
             try {
                 fpassthru($stream);
@@ -315,9 +326,55 @@ class ProductController extends Controller
                 fclose($stream);
             }
         }, 200, [
-            'Content-Type' => $media->mime_type ?: 'application/octet-stream',
+            'Content-Type' => $contentType,
             'Content-Disposition' => 'inline',
-            'Cache-Control' => 'public, max-age=3600',
+            'Cache-Control' => 'private, no-store, max-age=0',
+            'Pragma' => 'no-cache',
+        ]);
+    }
+
+    public function streamContent(Request $request, string $slug): Response
+    {
+        $product = Product::query()->where('slug', $slug)->where('type', 'video')->where('status', 'published')->firstOrFail();
+        abort_if(! $product->isFree() && (! $request->user() || ! $product->userHasAccess($request->user())), 403);
+        $product->loadMissing('video');
+        abort_if(! $product->video?->media_id, 404);
+
+        $media = Media::query()->findOrFail($product->video->media_id);
+        $disk = Storage::disk($media->disk);
+        abort_if(! $disk instanceof \Illuminate\Filesystem\FilesystemAdapter, 500);
+
+        return call_user_func([$disk, 'response'], $media->path, null, [
+            'Content-Type' => $media->mime_type ?: 'video/mp4',
+            'Content-Disposition' => 'inline',
+            'Cache-Control' => 'private, no-store, max-age=0',
+        ]);
+    }
+
+    public function streamBooklet(Request $request, string $slug): Response
+    {
+        $product = Product::query()->where('slug', $slug)->where('type', 'note')->where('status', 'published')->firstOrFail();
+        abort_if(! $product->isFree() && (! $request->user() || ! $product->userHasAccess($request->user())), 403);
+        $booklet = $product->booklet()->firstOrFail();
+        abort_if(! $booklet->file_media_id, 404);
+        $media = Media::query()->findOrFail($booklet->file_media_id);
+        $disk = Storage::disk($media->disk);
+        $stream = $disk->readStream($media->path);
+        abort_if(! is_resource($stream), 404);
+        $disposition = $request->boolean('download') ? 'attachment' : 'inline';
+        $filename = str_replace(["\r", "\n", '"'], '', $media->original_name ?: 'booklet.pdf');
+
+        return response()->stream(function () use ($stream) {
+            try {
+                fpassthru($stream);
+            } finally {
+                fclose($stream);
+            }
+        }, 200, [
+            'Content-Type' => $media->mime_type ?: 'application/pdf',
+            'Content-Disposition' => $disposition.'; filename="'.$filename.'"',
+            'Cache-Control' => 'private, no-store, max-age=0',
+            'Pragma' => 'no-cache',
         ]);
     }
 

@@ -11,6 +11,7 @@ use App\Models\Media;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Payment;
+use App\Models\Product;
 use App\Models\ProductAccess;
 use App\Models\Setting;
 use App\Services\Payment\PaymentGatewayInterface;
@@ -36,6 +37,42 @@ class CheckoutController extends Controller
             'cart' => $cart,
             'items' => $items,
             ...$invoice,
+        ]);
+    }
+
+    public function claimFree(Request $request, Product $product): RedirectResponse
+    {
+        abort_if($product->status !== 'published' || ! $product->isFree(), 404);
+
+        $detailRoute = $product->type === 'course' ? 'courses.show' : 'products.show';
+        $detailUrl = route($detailRoute, $product->slug);
+        if (! $request->user()) {
+            $request->session()->put('url.intended', $detailUrl);
+
+            return redirect()->route('login');
+        }
+
+        if ($product->userHasAccess($request->user())) {
+            return redirect()->to($detailUrl);
+        }
+
+        $expirationDays = $this->accessExpirationDays();
+        $expiresAt = $expirationDays > 0 ? now()->addDays($expirationDays) : null;
+
+        ProductAccess::query()->updateOrCreate([
+            'user_id' => $request->user()->id,
+            'product_id' => $product->id,
+        ], [
+            'order_item_id' => null,
+            'granted_at' => now(),
+            'expires_at' => $expiresAt,
+            'meta' => ['source' => 'free_product'],
+        ]);
+
+        return redirect()->to($detailUrl)->with('toast', [
+            'type' => 'success',
+            'title' => 'دسترسی فعال شد',
+            'message' => 'این محصول رایگان به کتابخانهٔ شما اضافه شد.',
         ]);
     }
 
@@ -184,6 +221,10 @@ class CheckoutController extends Controller
         $total = (int) $invoice['payableAmount'];
         $coupon = $invoice['coupon'] ?? null;
         $couponCode = (string) ($invoice['couponCode'] ?? '');
+
+        if ($total === 0) {
+            return $this->completeZeroTotalCheckout($request, $cart, $items, $invoice, $currency);
+        }
 
         $payment = DB::transaction(function () use ($request, $cart, $items, $subtotal, $discountAmount, $total, $coupon, $couponCode, $taxPercent, $taxAmount, $currency) {
             $order = Order::query()->create([
@@ -408,6 +449,12 @@ class CheckoutController extends Controller
     {
         $cart = $this->findActiveUserCart($request);
         $items = $this->getCartItems($cart);
+        $currency = strtoupper((string) ($cart?->currency ?: $this->commerceCurrency()));
+        $invoice = $this->invoiceData($request, $items, $currency);
+
+        if ($cart && $items->isNotEmpty() && (int) $invoice['payableAmount'] === 0) {
+            return redirect()->route('checkout.index');
+        }
 
         $cards = [];
         if (Schema::hasTable('settings')) {
@@ -432,7 +479,7 @@ class CheckoutController extends Controller
                 'cart' => $cart,
                 'items' => $items,
                 'cardToCardCards' => $cards,
-                ...$this->invoiceData($request, $items, strtoupper((string) ($cart?->currency ?: $this->commerceCurrency()))),
+                ...$invoice,
             ]);
         }
 
@@ -440,7 +487,7 @@ class CheckoutController extends Controller
             'cart' => $cart,
             'items' => $items,
             'cardToCardCards' => $cards,
-            ...$this->invoiceData($request, $items, strtoupper((string) ($cart?->currency ?: $this->commerceCurrency()))),
+            ...$invoice,
         ]);
     }
 
@@ -457,6 +504,12 @@ class CheckoutController extends Controller
             ]);
         }
 
+        $currency = strtoupper((string) ($cart->currency ?: $this->commerceCurrency()));
+        $invoice = $this->invoiceData($request, $items, $currency);
+        if ((int) $invoice['payableAmount'] === 0) {
+            return $this->completeZeroTotalCheckout($request, $cart, $items, $invoice, $currency);
+        }
+
         $validated = $request->validate([
             'receipt' => ['required', 'file', 'max:5120', 'mimes:jpg,jpeg,png,pdf'],
         ]);
@@ -466,8 +519,6 @@ class CheckoutController extends Controller
             return redirect()->back()->withInput()->withErrors(['receipt' => 'رسید پرداخت معتبر نیست.']);
         }
 
-        $currency = strtoupper((string) ($cart?->currency ?: $this->commerceCurrency()));
-        $invoice = $this->invoiceData($request, $items, $currency);
         $subtotal = (int) $invoice['subtotal'];
         $discountAmount = (int) $invoice['discountAmount'];
         $taxPercent = (int) $invoice['taxPercent'];
@@ -555,6 +606,97 @@ class CheckoutController extends Controller
         ]);
     }
 
+
+    private function completeZeroTotalCheckout(Request $request, Cart $cart, $items, array $invoice, string $currency): RedirectResponse
+    {
+        $expirationDays = $this->accessExpirationDays();
+        DB::transaction(function () use ($request, $cart, $items, $invoice, $currency, $expirationDays) {
+            $now = now();
+            $order = Order::query()->create([
+                'order_number' => $this->generateOrderNumber(),
+                'user_id' => $request->user()->id,
+                'status' => 'paid',
+                'currency' => $currency,
+                'subtotal_amount' => (int) $invoice['subtotal'],
+                'discount_amount' => (int) $invoice['discountAmount'],
+                'total_amount' => 0,
+                'payable_amount' => 0,
+                'placed_at' => $now,
+                'paid_at' => $now,
+                'cancelled_at' => null,
+                'meta' => [
+                    'cart_id' => $cart->id,
+                    'coupon_code' => $invoice['coupon'] ? $invoice['couponCode'] : null,
+                    'coupon_id' => $invoice['coupon']?->id,
+                    'tax_percent' => (int) $invoice['taxPercent'],
+                    'tax_amount' => (int) $invoice['taxAmount'],
+                ],
+            ]);
+
+            foreach ($items as $item) {
+                $product = $item->product;
+                if (! $product) {
+                    continue;
+                }
+
+                $orderItem = OrderItem::query()->create([
+                    'order_id' => $order->id,
+                    'product_id' => $product->id,
+                    'product_type' => (string) $product->type,
+                    'product_title' => (string) $product->title,
+                    'quantity' => max(1, (int) $item->quantity),
+                    'unit_price' => max(0, (int) $item->unit_price),
+                    'total_price' => max(0, (int) $item->unit_price) * max(1, (int) $item->quantity),
+                    'currency' => $currency,
+                    'meta' => [],
+                ]);
+
+                ProductAccess::query()->updateOrCreate([
+                    'user_id' => $request->user()->id,
+                    'product_id' => $product->id,
+                ], [
+                    'order_item_id' => $orderItem->id,
+                    'granted_at' => $now,
+                    'expires_at' => $expirationDays > 0 ? $now->copy()->addDays($expirationDays) : null,
+                    'meta' => ['source' => 'zero_total_checkout'],
+                ]);
+            }
+
+            Payment::query()->create([
+                'order_id' => $order->id,
+                'gateway' => 'free',
+                'status' => 'paid',
+                'amount' => 0,
+                'currency' => $currency,
+                'authority' => null,
+                'reference_id' => null,
+                'paid_at' => $now,
+                'meta' => ['source' => 'zero_total_checkout'],
+            ]);
+
+            $couponId = (int) ($invoice['coupon']?->id ?? 0);
+            if ($couponId > 0) {
+                CouponRedemption::query()->firstOrCreate([
+                    'coupon_id' => $couponId,
+                    'user_id' => $request->user()->id,
+                    'order_id' => $order->id,
+                ], ['redeemed_at' => $now]);
+                Coupon::query()->whereKey($couponId)->increment('used_count');
+            }
+
+            Cart::query()->whereKey($cart->id)->where('user_id', $request->user()->id)->update(['status' => 'checked_out']);
+            CartItem::query()->where('cart_id', $cart->id)->delete();
+
+        });
+
+        $request->session()->forget('checkout_coupon_code');
+
+        return redirect()->route('panel.library.index')->with('toast', [
+            'type' => 'success',
+            'title' => 'محصولات به کتابخانه اضافه شدند',
+            'message' => 'مبلغ قابل پرداخت صفر بود؛ نیازی به درگاه پرداخت نیست.',
+        ]);
+    }
 
     private function invoiceData(Request $request, $items, ?string $currency = null): array
     {

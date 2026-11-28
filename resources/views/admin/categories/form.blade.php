@@ -97,6 +97,7 @@
                         'label' => 'کاور',
                         'mediaId' => $category?->cover_media_id ?? null,
                         'previewLabel' => 'پیش‌نمایش کاور دسته‌بندی',
+                        'mediaPicker' => true,
                     ])
 
                     <div class="grid admin-grid-2 admin-grid-2--flush">
@@ -144,4 +145,63 @@
             </div>
         </div>
     </section>
+
+    <div class="admin-modal" data-media-picker-modal data-media-index-url="{{ route('admin.media.index') }}" hidden>
+        <div class="admin-modal__backdrop" data-media-picker-close></div>
+        <div class="admin-modal__panel">
+            <div class="admin-modal__header">
+                <div class="admin-modal__title">انتخاب از رسانه‌ها</div>
+                <button class="btn btn--ghost btn--sm" type="button" data-media-picker-close>بستن</button>
+            </div>
+            <iframe class="admin-modal__frame" data-media-picker-frame title="انتخاب رسانه"></iframe>
+        </div>
+    </div>
+
+    <script>
+        (() => {
+            const modal = document.querySelector('[data-media-picker-modal]');
+            const frame = modal?.querySelector('[data-media-picker-frame]');
+            const field = document.querySelector('input[name="cover_media_id"]');
+            const preview = document.querySelector('[data-cover-media-preview]');
+            const image = document.querySelector('[data-cover-media-image]');
+            const removeInput = document.querySelector('[data-remove-media-input]');
+            if (!modal || !(frame instanceof HTMLIFrameElement) || !(field instanceof HTMLInputElement)) return;
+
+            const close = () => {
+                modal.hidden = true;
+                document.body.classList.remove('has-modal');
+                frame.src = 'about:blank';
+            };
+            document.querySelector('[data-open-media-picker="cover_media_id"]')?.addEventListener('click', () => {
+                frame.src = modal.dataset.mediaIndexUrl + '?picker=1&field=cover_media_id';
+                modal.hidden = false;
+                document.body.classList.add('has-modal');
+            });
+            modal.querySelectorAll('[data-media-picker-close]').forEach((button) => button.addEventListener('click', close));
+            document.querySelector('[data-clear-media-picker="cover_media_id"]')?.addEventListener('click', () => {
+                field.value = '';
+                if (preview) preview.hidden = true;
+                if (removeInput) removeInput.value = '1';
+            });
+            const fileInput = document.querySelector('input[name="cover_image"]');
+            fileInput?.addEventListener('change', () => {
+                if (!(fileInput instanceof HTMLInputElement) || fileInput.files?.length !== 1) return;
+                field.value = '';
+                if (preview) preview.hidden = true;
+                if (removeInput) removeInput.value = '1';
+            });
+            window.addEventListener('message', (event) => {
+                const data = event.data;
+                if (event.origin !== window.location.origin || data?.type !== 'admin-media-picked' || data.field !== 'cover_media_id' || !data.mediaId) return;
+                field.value = String(data.mediaId);
+                if (fileInput instanceof HTMLInputElement) fileInput.value = '';
+                if (image instanceof HTMLImageElement) image.src = String(data.streamUrl || '');
+                if (preview) preview.hidden = false;
+                if (removeInput) removeInput.value = '0';
+                const localPreview = document.querySelector('[data-local-media-preview]');
+                if (localPreview instanceof HTMLElement) localPreview.hidden = true;
+                close();
+            });
+        })();
+    </script>
 @endsection

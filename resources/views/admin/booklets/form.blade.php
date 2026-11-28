@@ -24,7 +24,7 @@
                 <form method="post"
                     action="{{ $isEdit ? route('admin.booklets.update', $booklet->id) : route('admin.booklets.store') }}"
                     enctype="multipart/form-data"
-                    class="stack stack--sm"
+                    class="stack stack--sm admin-catalog-product-form"
                     id="booklet-form"
                     data-discount-unit-form
                     data-currency-unit="{{ $commerceCurrencyLabel ?? 'ریال' }}">
@@ -47,7 +47,7 @@
                         <label class="field">
                             <span class="field__label">نوع دانشگاه</span>
                             @php($institutionValue = old('institution_category_id', (string) ($booklet->institution_category_id ?? '')))
-                            <select name="institution_category_id" required>
+                            <select name="institution_category_id">
                                 <option value="" @selected($institutionValue === '')>—</option>
                                 @foreach ($institutions as $institution)
                                     <option value="{{ $institution->id }}" @selected((string) $institution->id === (string) $institutionValue)>
@@ -63,7 +63,7 @@
                         <label class="field">
                             <span class="field__label">دسته‌بندی</span>
                             @php($categoryValue = old('category_id', (string) ($isEdit ? ($booklet?->categories()->where('type', 'note')->value('categories.id') ?? '') : '')))
-                            <select name="category_id" required>
+                            <select name="category_id">
                                 <option value="" @selected($categoryValue === '')>—</option>
                                 @foreach ($categories as $category)
                                     <option value="{{ $category->id }}" @selected((string) $category->id === (string) $categoryValue)>
@@ -84,8 +84,8 @@
                             'previewLabel' => 'پیش‌نمایش کاور جزوه',
                         ])
 
-                        <label class="field">
-                            <span class="field__label">فایل PDF جزوه</span>
+                        <label class="field admin-file-field">
+                            <span class="field__label">فایل PDF جزوه <span class="field__hint">نسخهٔ کامل برای نمایش و دانلود پس از دسترسی.</span></span>
                             <input type="file" name="booklet_file" accept="application/pdf">
                             @error('booklet_file')
                                 <div class="field__error">{{ $message }}</div>
@@ -94,12 +94,12 @@
                     </div>
 
                     <div class="grid admin-grid-2 admin-grid-2--flush">
-                        <label class="field">
-                            <span class="field__label">نمونه PDF</span>
+                        <label class="field admin-file-field">
+                            <span class="field__label">نمونه PDF <span class="field__hint">برای پیش‌نمایش عمومی در صفحهٔ جزئیات.</span></span>
                             <input type="file" name="sample_pdf" accept="application/pdf">
-                            @if (($booklet?->previewPdfMedia?->disk ?? null) === 'public' && ($booklet?->previewPdfMedia?->id ?? null))
+                            @if (($booklet?->booklet?->samplePdfMedia?->disk ?? null) === 'public' && ($booklet?->booklet?->samplePdfMedia?->id ?? null))
                                 <div class="mt-2">
-                                    <a class="btn btn--ghost btn--sm" href="{{ route('media.stream', $booklet->previewPdfMedia->id) }}" target="_blank" rel="noopener">مشاهده نمونه</a>
+                                    <a class="btn btn--ghost btn--sm" href="{{ route('media.stream', $booklet->booklet->samplePdfMedia->id) }}" target="_blank" rel="noopener">مشاهده نمونه</a>
                                 </div>
                             @endif
                             @error('sample_pdf')
@@ -107,8 +107,8 @@
                             @enderror
                         </label>
 
-                        <label class="field">
-                            <span class="field__label">تصاویر پیش‌نمایش</span>
+                        <label class="field admin-file-field">
+                            <span class="field__label">تصاویر پیش‌نمایش <span class="field__hint">چند تصویر از صفحات جزوه.</span></span>
                             <input type="file" name="preview_images[]" accept="image/*" multiple>
                             @php($previewImages = $previewImages ?? collect())
                             @if ($previewImages->isNotEmpty())

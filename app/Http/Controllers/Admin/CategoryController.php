@@ -327,6 +327,7 @@ class CategoryController extends Controller
             ],
             'description' => ['nullable', 'string'],
             'cover_image' => ['nullable', 'file', 'image', 'max:5120'],
+            'cover_media_id' => ['nullable', 'integer', 'min:1', Rule::exists('media', 'id')->where('disk', 'public')],
             'remove_cover_image' => ['nullable', 'in:0,1'],
             'is_active' => ['nullable'],
             'sort_order' => ['nullable', 'integer', 'min:0', 'max:1000000'],
@@ -334,6 +335,13 @@ class CategoryController extends Controller
             'title.unique' => 'عنوان دسته‌بندی تکراری است.',
             'parent_id.exists' => 'دسته‌بندی والد انتخاب‌شده معتبر نیست.',
         ]);
+
+        $selectedMediaId = (int) ($validated['cover_media_id'] ?? 0);
+        if ($selectedMediaId > 0 && ! Media::query()->whereKey($selectedMediaId)->where('disk', 'public')->where('mime_type', 'like', 'image/%')->exists()) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'cover_media_id' => 'رسانهٔ انتخاب‌شده باید یک تصویر عمومی باشد.',
+            ]);
+        }
 
         $baseSlug = Str::slug((string) $validated['title'], '-');
         if ($baseSlug === '') {
@@ -351,7 +359,7 @@ class CategoryController extends Controller
             'slug' => $slug,
             'icon_key' => $category?->icon_key,
             'description' => isset($validated['description']) && $validated['description'] !== '' ? (string) $validated['description'] : null,
-            'cover_media_id' => $coverMedia?->id ?? ($removeCoverImage ? null : ((int) ($category?->cover_media_id ?? 0) ?: null)),
+            'cover_media_id' => $coverMedia?->id ?? ($selectedMediaId ?: ($removeCoverImage ? null : ((int) ($category?->cover_media_id ?? 0) ?: null))),
             'is_active' => $request->boolean('is_active'),
             'sort_order' => ($validated['sort_order'] ?? null) !== null ? (int) $validated['sort_order'] : 0,
         ];

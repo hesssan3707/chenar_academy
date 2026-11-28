@@ -328,6 +328,15 @@ function initSPA() {
 
         e.preventDefault();
 
+        if (link.hasAttribute('data-spa-history-back')) {
+            if (history.state?.chenarSpaNavigation === true) {
+                history.back();
+            } else {
+                navigateTo(urlObj.href, 'full', 'back');
+            }
+            return;
+        }
+
         const isPanelPath = isPanelRoutePath(urlObj.pathname || '');
         const isCurrentlyInPanel = isPanelRoutePath(window.location.pathname || '');
         const isInsidePanelShell = !!link.closest('[data-panel-shell]');
@@ -389,7 +398,10 @@ function setPanelMainLoading(isLoading) {
 
 function navigateTo(url, mode = 'full', direction = 'forward') {
     if (isAnimating) return;
-    history.pushState({}, '', url);
+    history.pushState({
+        chenarSpaNavigation: true,
+        chenarSpaFrom: `${window.location.pathname}${window.location.search}${window.location.hash}`,
+    }, '', url);
     loadPage(url, direction, mode);
 }
 
@@ -770,7 +782,6 @@ function updatePanelNav(url) {
 }
 
 let panelSidebarUiCleanup = null;
-let panelMenuEntranceAnimationPlayed = false;
 
 function initPanelSidebarUi() {
     if (typeof panelSidebarUiCleanup === 'function') {
@@ -788,11 +799,7 @@ function initPanelSidebarUi() {
 
     const toggleButton = document.createElement('button');
     toggleButton.type = 'button';
-    toggleButton.className = 'panel-menu-toggle';
-    if (!panelMenuEntranceAnimationPlayed) {
-        toggleButton.classList.add('panel-menu-toggle--intro');
-        panelMenuEntranceAnimationPlayed = true;
-    }
+    toggleButton.className = 'panel-menu-toggle panel-menu-toggle--heartbeat';
     toggleButton.setAttribute('aria-label', 'منوی پنل');
     toggleButton.setAttribute('aria-controls', 'panel-sidebar');
     toggleButton.setAttribute('aria-expanded', 'false');

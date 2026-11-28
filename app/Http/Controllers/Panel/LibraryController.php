@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Panel;
 
 use App\Http\Controllers\Controller;
 use App\Models\CourseLesson;
+use App\Models\Booklet;
 use App\Models\Media;
 use App\Models\Product;
 use App\Models\ProductPart;
@@ -71,7 +72,7 @@ class LibraryController extends Controller
             if ($selectedProduct->type === 'course') {
                 $selectedProduct->load(['thumbnailMedia', 'course.sections.lessons']);
             } else {
-                $selectedProduct->load(['thumbnailMedia', 'parts', 'video.media']);
+                $selectedProduct->load(['thumbnailMedia', 'parts', 'video.media', 'booklet.fileMedia']);
             }
 
             $userReview = ProductReview::query()
@@ -143,6 +144,34 @@ class LibraryController extends Controller
         return call_user_func([$disk, 'response'], $media->path, null, [
             'Content-Type' => $media->mime_type ?: 'application/octet-stream',
             'Content-Disposition' => 'inline',
+            'Cache-Control' => 'private, no-store, max-age=0',
+            'Pragma' => 'no-cache',
+        ]);
+    }
+
+    public function streamBooklet(Request $request, Product $product): Response
+    {
+        abort_if(! $product->userHasAccess($request->user()), 403);
+        abort_if($product->type !== 'note', 404);
+
+        $booklet = Booklet::query()->where('product_id', $product->id)->firstOrFail();
+        abort_if(! $booklet->file_media_id, 404);
+        $media = Media::query()->findOrFail($booklet->file_media_id);
+        $disk = Storage::disk($media->disk);
+        $stream = $disk->readStream($media->path);
+        abort_if(! is_resource($stream), 404);
+        $disposition = $request->boolean('download') ? 'attachment' : 'inline';
+        $filename = str_replace(["\r", "\n", '"'], '', $media->original_name ?: 'booklet.pdf');
+
+        return response()->stream(function () use ($stream) {
+            try {
+                fpassthru($stream);
+            } finally {
+                fclose($stream);
+            }
+        }, 200, [
+            'Content-Type' => $media->mime_type ?: 'application/pdf',
+            'Content-Disposition' => $disposition.'; filename="'.$filename.'"',
             'Cache-Control' => 'private, no-store, max-age=0',
             'Pragma' => 'no-cache',
         ]);

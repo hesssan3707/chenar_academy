@@ -783,8 +783,24 @@ function initCatalogInstitutionWheelUi() {
         return;
     }
 
+    const pulseSwitchHint = (widget) => {
+        const nextButton = widget.querySelector('[data-uni-wheel-next]');
+        const prevButton = widget.querySelector('[data-uni-wheel-prev]');
+        const button = nextButton instanceof HTMLElement && !nextButton.hidden ? nextButton : prevButton;
+        if (!(button instanceof HTMLElement)) {
+            return;
+        }
+
+        window.requestAnimationFrame(() => {
+            button.classList.remove('uni-wheel-switch--pulse');
+            void button.offsetWidth;
+            button.classList.add('uni-wheel-switch--pulse');
+        });
+    };
+
     widgets.forEach((widget) => {
         if (widget.dataset.uniWheelBound === '1') {
+            pulseSwitchHint(widget);
             return;
         }
         widget.dataset.uniWheelBound = '1';
@@ -818,10 +834,9 @@ function initCatalogInstitutionWheelUi() {
         track.style.transition = 'transform 480ms cubic-bezier(0.22, 1, 0.36, 1)';
 
         let slideHeight = 0;
-        let activeIndex = 0;
+        const savedWheelIndex = Number(window.history.state?.chenarUniWheelIndex ?? 0);
+        let activeIndex = Number.isFinite(savedWheelIndex) ? savedWheelIndex : 0;
         let wheelLockUntil = 0;
-        const viewportPadding = 12;
-
         const clampIndex = (index) => {
             const count = slides.length;
             if (count <= 0) {
@@ -835,11 +850,14 @@ function initCatalogInstitutionWheelUi() {
         };
 
         const measure = () => {
+            slides.forEach((slide) => {
+                slide.style.height = 'auto';
+            });
             const heights = slides.map((s) => Math.ceil(s.getBoundingClientRect().height));
             slideHeight = Math.max(1, ...heights, 1);
-            viewport.style.paddingTop = `${viewportPadding}px`;
-            viewport.style.paddingBottom = `${viewportPadding}px`;
-            viewport.style.height = `${slideHeight + viewportPadding * 2}px`;
+            viewport.style.paddingTop = '0';
+            viewport.style.paddingBottom = '0';
+            viewport.style.height = `${slideHeight}px`;
 
             slides.forEach((slide) => {
                 slide.style.height = `${slideHeight}px`;
@@ -853,15 +871,17 @@ function initCatalogInstitutionWheelUi() {
 
         const render = () => {
             activeIndex = clampIndex(activeIndex);
-            const offset = viewportPadding - activeIndex * slideHeight;
+            const offset = -activeIndex * slideHeight;
             track.style.transform = `translate3d(0, ${offset}px, 0)`;
 
             slides.forEach((slide, index) => {
                 const distance = Math.min(2, Math.abs(index - activeIndex));
                 const isActive = index === activeIndex;
-                slide.style.opacity = isActive ? '1' : distance === 1 ? '0.65' : '0.45';
+                slide.style.opacity = isActive ? '1' : '0';
                 slide.style.transform = isActive ? 'scale(1)' : distance === 1 ? 'scale(0.985)' : 'scale(0.97)';
+                slide.style.visibility = isActive ? 'visible' : 'hidden';
                 slide.style.pointerEvents = isActive ? 'auto' : 'none';
+                slide.setAttribute('aria-hidden', isActive ? 'false' : 'true');
             });
 
             const hasPrev = activeIndex > 0;
@@ -893,6 +913,10 @@ function initCatalogInstitutionWheelUi() {
             }
             activeIndex = nextIndex;
             render();
+            const state = window.history.state && typeof window.history.state === 'object'
+                ? window.history.state
+                : {};
+            window.history.replaceState({ ...state, chenarUniWheelIndex: activeIndex }, '', window.location.href);
         };
 
         const onWheel = (event) => {
@@ -942,6 +966,21 @@ function initCatalogInstitutionWheelUi() {
         window.addEventListener('resize', onResize, { passive: true });
         measure();
         render();
+        pulseSwitchHint(widget);
+
+        const scheduleMeasure = () => window.requestAnimationFrame(onResize);
+        slides.forEach((slide) => {
+            slide.querySelectorAll('img').forEach((image) => {
+                if (image instanceof HTMLImageElement && !image.complete) {
+                    image.addEventListener('load', scheduleMeasure, { once: true });
+                    image.addEventListener('error', scheduleMeasure, { once: true });
+                }
+            });
+        });
+        if (document.fonts?.ready) {
+            document.fonts.ready.then(scheduleMeasure);
+        }
+        window.addEventListener('load', scheduleMeasure, { once: true, passive: true });
 
         if (typeof ResizeObserver === 'function') {
             const observer = new ResizeObserver(() => onResize());
@@ -1030,7 +1069,7 @@ function initProductDetailTabsUi() {
             setActive(button.dataset.detailTab || firstValue);
         };
 
-        container.addEventListener('click', onClick);
+        root.addEventListener('click', onClick);
 
         const onLayoutChange = () => {
             const active = tabs.find((tab) => tab.classList.contains('is-active'));
@@ -1070,6 +1109,7 @@ function initProductsAllUi() {
 
     const typeInput = form.querySelector('input[name="type"]');
     const qInput = form.querySelector('input[name="q"]');
+    let activeSwap = 0;
 
     const buildUrlFromForm = (pageUrl) => {
         if (typeof pageUrl === 'string' && pageUrl.trim() !== '') {
@@ -1105,33 +1145,46 @@ function initProductsAllUi() {
     };
 
     const swapResults = async (url, { pushState = true } = {}) => {
+        const swapId = ++activeSwap;
         results.classList.add('is-fading');
         await new Promise((resolve) => setTimeout(resolve, 170));
 
-        const response = await fetch(url, {
-            cache: 'no-store',
-            credentials: 'same-origin',
-            headers: {
-                'X-Requested-With': 'XMLHttpRequest',
-                'X-Products-All-Partial': '1',
-            },
-        });
+        try {
+            const response = await fetch(url, {
+                cache: 'no-store',
+                credentials: 'same-origin',
+                headers: {
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'X-Products-All-Partial': '1',
+                },
+            });
+            if (swapId !== activeSwap) {
+                return;
+            }
+            if (!response.ok) {
+                results.classList.remove('is-fading');
+                window.location.href = url;
+                return;
+            }
 
-        if (!response.ok) {
+            const html = await response.text();
+            if (swapId !== activeSwap) {
+                return;
+            }
+            results.innerHTML = html;
             results.classList.remove('is-fading');
-            window.location.href = url;
-            return;
-        }
+            initProductCardMarquees();
 
-        const html = await response.text();
-        results.innerHTML = html;
-        results.classList.remove('is-fading');
-        initProductCardMarquees();
-
-        if (pushState) {
-            history.pushState({}, '', url);
-        } else {
-            history.replaceState({}, '', url);
+            if (pushState) {
+                history.pushState({}, '', url);
+            } else {
+                history.replaceState({}, '', url);
+            }
+        } catch (error) {
+            if (swapId === activeSwap) {
+                results.classList.remove('is-fading');
+                window.location.href = url;
+            }
         }
     };
 
@@ -1173,6 +1226,19 @@ function initProductsAllUi() {
         event.stopPropagation();
         const url = buildUrlFromForm();
         await swapResults(url, { pushState: true });
+    });
+
+    window.addEventListener('popstate', async () => {
+        const url = new URL(window.location.href);
+        const type = url.searchParams.get('type') || 'all';
+        if (typeInput instanceof HTMLInputElement) {
+            typeInput.value = type;
+        }
+        if (qInput instanceof HTMLInputElement) {
+            qInput.value = url.searchParams.get('q') || '';
+        }
+        setTypeUi(type);
+        await swapResults(url.toString(), { pushState: false });
     });
 
     const initialType = typeInput instanceof HTMLInputElement ? String(typeInput.value || 'all') : 'all';
@@ -3024,10 +3090,18 @@ if (!window.__adminRemoveMediaBound) {
             const preview = container.querySelector('[data-remove-media-preview]');
             const notice = container.querySelector('[data-remove-media-notice]');
             const fileInput = container.querySelector('[data-remove-media-file]');
+            const localPreview = container.querySelector('[data-local-media-preview]');
+            const localImage = container.querySelector('[data-local-media-preview-image]');
             if (input instanceof HTMLInputElement) input.value = '1';
             if (preview instanceof HTMLElement) preview.hidden = true;
             if (notice instanceof HTMLElement) notice.hidden = false;
             if (fileInput instanceof HTMLInputElement) fileInput.value = '';
+            if (localPreview instanceof HTMLElement) localPreview.hidden = true;
+            if (localImage instanceof HTMLImageElement) {
+                if (localImage.dataset.objectUrl) URL.revokeObjectURL(localImage.dataset.objectUrl);
+                localImage.removeAttribute('src');
+                delete localImage.dataset.objectUrl;
+            }
             return;
         }
 
@@ -3054,5 +3128,18 @@ if (!window.__adminRemoveMediaBound) {
         const notice = container.querySelector('[data-remove-media-notice]');
         if (input instanceof HTMLInputElement) input.value = '0';
         if (notice instanceof HTMLElement) notice.hidden = true;
+
+        const file = target.files[0];
+        const savedPreview = container.querySelector('[data-remove-media-preview]');
+        const localPreview = container.querySelector('[data-local-media-preview]');
+        const localImage = container.querySelector('[data-local-media-preview-image]');
+        if (file && file.type.startsWith('image/') && localPreview instanceof HTMLElement && localImage instanceof HTMLImageElement) {
+            if (savedPreview instanceof HTMLElement) savedPreview.hidden = true;
+            if (localImage.dataset.objectUrl) URL.revokeObjectURL(localImage.dataset.objectUrl);
+            const objectUrl = URL.createObjectURL(file);
+            localImage.src = objectUrl;
+            localImage.dataset.objectUrl = objectUrl;
+            localPreview.hidden = false;
+        }
     });
 }

@@ -22,6 +22,7 @@ class MediaController extends Controller
             'title' => 'رسانه‌ها',
             'mediaItems' => $mediaItems,
             'isPicker' => $request->boolean('picker'),
+            'mediaUploadMaxKb' => $this->mediaUploadMaxKilobytes(),
         ]);
     }
 
@@ -37,15 +38,28 @@ class MediaController extends Controller
 
     public function store(Request $request): RedirectResponse|JsonResponse
     {
+        $isPreviewVideoPicker = $request->boolean('picker') && $request->input('field') === 'preview_media_id';
+        $allowedDisks = $request->boolean('picker')
+            ? ($isPreviewVideoPicker ? ['videos'] : ['public'])
+            : ['public', 'local', 'videos'];
+        $fileRules = ['required', 'file', 'max:'.$this->mediaUploadMaxKilobytes()];
+        if ($request->boolean('picker')) {
+            $fileRules[] = $isPreviewVideoPicker
+                ? 'mimes:mp4,mov,webm,avi,mkv,mpeg,mpg,3gp,ogv'
+                : 'image';
+        } elseif ((string) $request->input('disk') === 'videos') {
+            $fileRules[] = 'mimes:mp4,mov,webm,avi,mkv,mpeg,mpg,3gp,ogv';
+        }
+
         $validated = $request->validate([
-            'disk' => ['required', 'string', Rule::in(['public', 'local'])],
-            'file' => ['required', 'file', 'max:102400'],
+            'disk' => ['required', 'string', Rule::in($allowedDisks)],
+            'file' => $fileRules,
         ]);
 
         $disk = (string) $validated['disk'];
         $file = $request->file('file');
 
-        $media = $this->storeUploadedMedia($file, $disk, 'media');
+        $media = $this->storeUploadedMedia($file, $disk, $disk === 'videos' ? 'protected/previews' : 'media');
 
         if ($request->expectsJson()) {
             $mime = strtolower((string) ($media->mime_type ?? ''));
@@ -58,6 +72,8 @@ class MediaController extends Controller
                     'original_name' => $media->original_name ?: $media->path,
                     'mime_type' => $media->mime_type,
                     'is_image' => $mime !== '' && str_starts_with($mime, 'image/'),
+                    'is_video' => $mime !== '' && str_starts_with($mime, 'video/'),
+                    'is_pdf' => $mime === 'application/pdf' || strtolower(pathinfo((string) $media->original_name, PATHINFO_EXTENSION)) === 'pdf',
                     'is_public' => (string) $media->disk === 'public',
                     'size' => $media->size,
                     'formatted_size' => $media->formattedSize(),
@@ -139,20 +155,21 @@ class MediaController extends Controller
             abort(404);
         }
 
-        $root = (string) config("filesystems.disks.{$diskName}.root", '');
-        if ($root === '') {
-            abort(404);
-        }
-
-        $absolutePath = rtrim($root, '\\/').DIRECTORY_SEPARATOR.str_replace('/', DIRECTORY_SEPARATOR, ltrim($path, '/'));
-        if (! is_file($absolutePath)) {
+        $stream = Storage::disk($diskName)->readStream($path);
+        if (! is_resource($stream)) {
             abort(404);
         }
 
         $mime = (string) ($mediaModel->mime_type ?? '');
         $filename = (string) ($mediaModel->original_name ?: basename($path));
 
-        return response()->file($absolutePath, [
+        return response()->stream(function () use ($stream) {
+            try {
+                fpassthru($stream);
+            } finally {
+                fclose($stream);
+            }
+        }, 200, [
             'Content-Type' => $mime !== '' ? $mime : 'application/octet-stream',
             'Content-Disposition' => 'inline; filename="'.$filename.'"',
         ]);
@@ -224,7 +241,20 @@ class MediaController extends Controller
 
     private function storeUploadedMedia(?UploadedFile $file, string $disk, string $directory): Media
     {
-        $path = $file->store($directory, $disk);
+        try {
+            $path = $file->store($directory, $disk);
+        } catch (\Throwable $exception) {
+            report($exception);
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'file' => 'آپلود فایل در فضای ذخیره‌سازی انجام نشد. اتصال و تنظیمات فضای ذخیره‌سازی را بررسی کنید.',
+            ]);
+        }
+
+        if (! is_string($path) || trim($path) === '') {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'file' => 'آپلود فایل در فضای ذخیره‌سازی انجام نشد. فضای ذخیره‌سازی در دسترس نیست.',
+            ]);
+        }
         $path = str_replace('\\', '/', (string) $path);
 
         $width = null;
@@ -259,5 +289,30 @@ class MediaController extends Controller
             'duration_seconds' => null,
             'meta' => [],
         ]);
+    }
+
+    private function mediaUploadMaxKilobytes(): int
+    {
+        $limits = [100 * 1024];
+        foreach (['upload_max_filesize', 'post_max_size'] as $setting) {
+            $value = trim((string) ini_get($setting));
+            if ($value === '') {
+                continue;
+            }
+
+            $unit = strtolower(substr($value, -1));
+            $number = (float) $value;
+            $bytes = (int) ($number * match ($unit) {
+                'g' => 1024 ** 3,
+                'm' => 1024 ** 2,
+                'k' => 1024,
+                default => 1,
+            });
+            if ($bytes > 0) {
+                $limits[] = max(1, (int) floor($bytes / 1024));
+            }
+        }
+
+        return min($limits);
     }
 }

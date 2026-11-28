@@ -40,13 +40,15 @@
                             <a class="btn btn--ghost" href="{{ route('panel.library.index') }}">بازگشت</a>
                         </div>
 
-                        @php($thumbUrl = ($product->thumbnailMedia?->disk ?? null) === 'public' && ($product->thumbnailMedia?->path ?? null) ? Storage::disk('public')->url($product->thumbnailMedia->path) : $placeholderThumb)
-                        <div class="panel" style="margin-top: 18px;">
-                            <div class="spa-cover">
-                                <img src="{{ $thumbUrl }}" alt="{{ $product->title }}" loading="lazy"
-                                    onerror="this.onerror=null;this.src='{{ $placeholderThumb }}';">
+                        @php($thumbUrl = ($product->thumbnailMedia?->disk ?? null) === 'public' && ($product->thumbnailMedia?->path ?? null) ? route('media.stream', $product->thumbnailMedia->id) : $placeholderThumb)
+                        @if ($product->type === 'course')
+                            <div class="panel" style="margin-top: 18px;">
+                                <div class="spa-cover">
+                                    <img src="{{ $thumbUrl }}" alt="{{ $product->title }}" loading="lazy"
+                                        onerror="this.onerror=null;this.src='{{ $placeholderThumb }}';">
+                                </div>
                             </div>
-                        </div>
+                        @endif
 
                         @if ($product->type === 'course')
                             @php($sections = $product->course?->sections ?? collect())
@@ -74,9 +76,18 @@
                                                                     @if ($lesson->lesson_type === 'video' && $lesson->media_id)
                                                                         <video class="product-detail__video" controls preload="metadata">
                                                                             <source
-                                                                                src="{{ route('panel.library.lessons.stream', ['product' => $product->slug, 'lesson' => $lesson->id]) }}"
+                                                                                src="{{ route('courses.lessons.stream', ['slug' => $product->slug, 'lesson' => $lesson->id]) }}"
                                                                                 type="video/mp4">
                                                                         </video>
+                                                                    @elseif ($lesson->lesson_type === 'video' && ($lesson->video_url ?? '') !== '')
+                                                                        @php($lessonEmbed = \App\Support\VideoEmbedHelper::extractIframeSrc($lesson->video_url))
+                                                                        @if ($lessonEmbed)
+                                                                            <iframe src="{{ $lessonEmbed }}" title="{{ $lesson->title }}" allowfullscreen loading="lazy" style="width: 100%; aspect-ratio: 16 / 9; border: 0; border-radius: 12px;"></iframe>
+                                                                        @elseif (\App\Support\VideoEmbedHelper::isDirectVideoUrl($lesson->video_url))
+                                                                            <video class="product-detail__video" controls preload="metadata"><source src="{{ $lesson->video_url }}"></video>
+                                                                        @else
+                                                                            <div class="card__meta">لینک این ویدیو پشتیبانی نمی‌شود.</div>
+                                                                        @endif
                                                                     @elseif ($lesson->lesson_type === 'text' && ($lesson->content ?? '') !== '')
                                                                         <div class="stack stack--sm">
                                                                             @foreach (preg_split("/\\n\\s*\\n/", (string) $lesson->content) as $paragraph)
@@ -104,6 +115,23 @@
                             @php($singleVideoMediaId = $product->type === 'video' ? ($product->video?->media_id) : null)
                             @php($singleVideoUrl = $product->type === 'video' ? trim((string) ($product->video?->video_url ?? '')) : '')
                             @php($singleVideoEmbed = $singleVideoUrl !== '' ? \App\Support\VideoEmbedHelper::extractIframeSrc($singleVideoUrl) : null)
+                            @php($bookletFileMediaId = $product->type === 'note' ? (int) ($product->booklet?->file_media_id ?? 0) : 0)
+
+                            @if ($bookletFileMediaId > 0)
+                                <div class="panel" style="margin-top: 18px;">
+                                    <iframe src="{{ route('panel.library.booklet.stream', ['product' => $product->slug]) }}" title="{{ $product->title }}" style="width: 100%; height: min(75vh, 900px); min-height: 520px; border: 0; border-radius: 12px; background: white;"></iframe>
+                                    <div class="form-actions">
+                                        <a class="btn btn--primary" href="{{ route('panel.library.booklet.stream', ['product' => $product->slug, 'download' => 1]) }}">
+                                            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>
+                                            دانلود فایل جزوه
+                                        </a>
+                                        <a class="btn btn--secondary" href="{{ route('panel.library.booklet.stream', ['product' => $product->slug]) }}" target="_blank" rel="noopener">
+                                            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M16 3h3a2 2 0 0 1 2 2v3"/><path d="M21 16v3a2 2 0 0 1-2 2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M8 8h8v8H8z"/></svg>
+                                            بازکردن PDF در صفحهٔ کامل
+                                        </a>
+                                    </div>
+                                </div>
+                            @endif
 
                             @if ($parts->isNotEmpty())
                                 <div class="stack" style="margin-top: 18px;">
@@ -145,12 +173,13 @@
                                 <div class="panel" style="margin-top: 18px;">
                                     @if ($singleVideoEmbed)
                                         <iframe src="{{ $singleVideoEmbed }}" title="{{ $product->title }}" allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen loading="lazy" style="width: 100%; aspect-ratio: 16 / 9; border: 0; border-radius: 12px;"></iframe>
+                                    @elseif ($singleVideoUrl !== '' && \App\Support\VideoEmbedHelper::isDirectVideoUrl($singleVideoUrl))
+                                        <video class="product-detail__video" controls preload="metadata"><source src="{{ $singleVideoUrl }}"></video>
                                     @else
                                         <video class="product-detail__video" controls preload="metadata">
                                             <source src="{{ route('panel.library.video.stream', ['product' => $product->slug]) }}" type="video/mp4">
                                         </video>
                                     @endif
-                                    <div class="card__meta" style="margin-top: 10px;">این ویدیو فقط داخل سایت قابل مشاهده است.</div>
                                 </div>
                             @elseif ($product->type === 'note' && ($product->description ?? '') !== '')
                                 <div class="panel max-w-md" style="margin-top: 18px;">
@@ -181,7 +210,7 @@
                             </div>
                         @endif
 
-                        @if (in_array($product->type, ['note', 'video'], true) && ! ($userReview ?? null))
+                        @if (in_array($product->type, ['note', 'video', 'course'], true) && ! ($userReview ?? null))
                             <div class="panel" style="margin-top: 18px;">
                                 <div class="stack stack--sm">
                                     <div class="field__label">ثبت نظر و امتیاز</div>
@@ -190,10 +219,9 @@
                                         <input type="hidden" name="redirect_to" value="{{ url()->current() }}">
 
                                         <label class="field">
-                                            <span class="field__label">امتیاز (۱ تا ۵)</span>
-                                            <select name="rating" required>
+                                            <select name="rating" aria-label="امتیاز" required>
                                                 @for ($i = 5; $i >= 1; $i--)
-                                                    <option value="{{ $i }}" @selected((int) old('rating', 5) === $i)>{{ $i }}</option>
+                                                    <option value="{{ $i }}" @selected((int) old('rating', 5) === $i)>{{ str_repeat('★', $i) }}{{ str_repeat('☆', 5 - $i) }}</option>
                                                 @endfor
                                             </select>
                                             @error('rating')
@@ -202,8 +230,7 @@
                                         </label>
 
                                         <label class="field">
-                                            <span class="field__label">نظر (اختیاری)</span>
-                                            <textarea name="body" rows="4">{{ old('body', '') }}</textarea>
+                                            <textarea name="body" rows="4" placeholder="نظر خود را بنویسید...">{{ old('body', '') }}</textarea>
                                             @error('body')
                                                 <div class="field__error">{{ $message }}</div>
                                             @enderror
@@ -224,7 +251,7 @@
                                     @foreach ($videoItems as $row)
                                         @php($product = $row['product'])
                                         <a href="{{ route('panel.library.show', $product->slug) }}" class="card-product card-product--home">
-                                            @php($thumbUrl = ($product->thumbnailMedia?->disk ?? null) === 'public' && ($product->thumbnailMedia?->path ?? null) ? Storage::disk('public')->url($product->thumbnailMedia->path) : $placeholderThumb)
+                                            @php($thumbUrl = ($product->thumbnailMedia?->disk ?? null) === 'public' && ($product->thumbnailMedia?->path ?? null) ? route('media.stream', $product->thumbnailMedia->id) : $placeholderThumb)
                                             <div class="spa-cover">
                                                 <img src="{{ $thumbUrl }}" alt="{{ $product->title }}" loading="lazy"
                                                     onerror="this.onerror=null;this.src='{{ $placeholderThumb }}';">
@@ -246,7 +273,7 @@
                                     @foreach ($noteItems as $row)
                                         @php($product = $row['product'])
                                         <a href="{{ route('panel.library.show', $product->slug) }}" class="card-product card-product--home">
-                                            @php($thumbUrl = ($product->thumbnailMedia?->disk ?? null) === 'public' && ($product->thumbnailMedia?->path ?? null) ? Storage::disk('public')->url($product->thumbnailMedia->path) : $placeholderThumb)
+                                            @php($thumbUrl = ($product->thumbnailMedia?->disk ?? null) === 'public' && ($product->thumbnailMedia?->path ?? null) ? route('media.stream', $product->thumbnailMedia->id) : $placeholderThumb)
                                             <div class="spa-cover">
                                                 <img src="{{ $thumbUrl }}" alt="{{ $product->title }}" loading="lazy"
                                                     onerror="this.onerror=null;this.src='{{ $placeholderThumb }}';">

@@ -3,10 +3,10 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\Booklet as BookletRecord;
 use App\Models\Category;
 use App\Models\Media;
 use App\Models\Product;
-use App\Models\ProductPart;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
@@ -68,10 +68,8 @@ class BookletController extends Controller
             'slug' => $validated['slug'],
             'excerpt' => $validated['excerpt'],
             'description' => null,
-            'thumbnail_media_id' => $validated['thumbnail_media_id'],
-            'preview_pdf_media_id' => $validated['preview_pdf_media_id'],
-            'preview_image_media_ids' => $validated['preview_image_media_ids'],
-            'institution_category_id' => $validated['institution_category_id'],
+            'thumbnail_media_id' => $validated['thumbnail_media_id'] ?? null,
+            'institution_category_id' => $validated['institution_category_id'] ?? null,
             'status' => $validated['status'],
             'base_price' => $validated['base_price'],
             'sale_price' => $validated['sale_price'],
@@ -84,19 +82,12 @@ class BookletController extends Controller
 
         $booklet->categories()->sync(($validated['category_id'] ?? null) !== null ? [(int) $validated['category_id']] : []);
 
-        if (($validated['booklet_file_media_id'] ?? null) !== null) {
-            ProductPart::query()->updateOrCreate([
-                'product_id' => $booklet->id,
-                'part_type' => 'file',
-            ], [
-                'title' => 'فایل جزوه',
-                'sort_order' => 0,
-                'media_id' => $validated['booklet_file_media_id'],
-                'content' => null,
-                'meta' => [],
-            ]);
-        }
-
+        BookletRecord::query()->updateOrCreate(['product_id' => $booklet->id], [
+            'file_media_id' => $validated['booklet_file_media_id'],
+            'sample_pdf_media_id' => $validated['preview_pdf_media_id'],
+            'preview_image_media_ids' => $validated['preview_image_media_ids'],
+            'meta' => [],
+        ]);
         return redirect()->route('admin.booklets.edit', $booklet->id)->with('toast', [
             'type' => 'success',
             'title' => 'ایجاد موفق',
@@ -115,9 +106,9 @@ class BookletController extends Controller
             ->where('type', 'note')
             ->findOrFail($booklet);
 
-        $bookletModel->loadMissing('previewPdfMedia');
+        $bookletModel->loadMissing('booklet.samplePdfMedia');
         $previewImages = collect();
-        $previewIds = $bookletModel->preview_image_media_ids;
+        $previewIds = $bookletModel->booklet?->preview_image_media_ids;
         if (is_array($previewIds) && $previewIds !== []) {
             $ids = array_values(array_map('intval', $previewIds));
             $mediaById = Media::query()->whereIn('id', $ids)->get()->keyBy('id');
@@ -165,25 +156,17 @@ class BookletController extends Controller
             'published_at' => $validated['published_at'],
             'thumbnail_media_id' => $validated['thumbnail_media_id']
                 ?? ($validated['remove_cover_image'] ? null : $bookletModel->thumbnail_media_id),
-            'preview_pdf_media_id' => $validated['preview_pdf_media_id'],
-            'preview_image_media_ids' => $validated['preview_image_media_ids'],
             'institution_category_id' => $validated['institution_category_id'],
         ])->save();
 
         $bookletModel->categories()->sync(($validated['category_id'] ?? null) !== null ? [(int) $validated['category_id']] : []);
 
-        if (($validated['booklet_file_media_id'] ?? null) !== null) {
-            ProductPart::query()->updateOrCreate([
-                'product_id' => $bookletModel->id,
-                'part_type' => 'file',
-            ], [
-                'title' => 'فایل جزوه',
-                'sort_order' => 0,
-                'media_id' => $validated['booklet_file_media_id'],
-                'content' => null,
-                'meta' => [],
-            ]);
-        }
+        BookletRecord::query()->updateOrCreate(['product_id' => $bookletModel->id], [
+            'file_media_id' => $validated['booklet_file_media_id'],
+            'sample_pdf_media_id' => $validated['preview_pdf_media_id'],
+            'preview_image_media_ids' => $validated['preview_image_media_ids'],
+            'meta' => [],
+        ]);
 
         return redirect()->route('admin.booklets.edit', $bookletModel->id)->with('toast', [
             'type' => 'success',
@@ -212,7 +195,7 @@ class BookletController extends Controller
         $intent = trim((string) $request->input('intent', ''));
 
         $inputStatus = trim((string) $request->input('status', ''));
-        $shouldPublish = $intent === 'publish' || ($intent === '' && $inputStatus === 'published');
+        $shouldPublish = $intent === 'publish' || ($intent !== 'draft' && ($inputStatus === 'published' || $product?->status === 'published'));
 
         $status = match ($intent) {
             'publish' => 'published',
@@ -226,18 +209,17 @@ class BookletController extends Controller
 
         $hasExistingBookletFile = false;
         if ($product && $product->exists) {
-            $hasExistingBookletFile = ProductPart::query()
+            $hasExistingBookletFile = BookletRecord::query()
                 ->where('product_id', $product->id)
-                ->where('part_type', 'file')
-                ->whereNotNull('media_id')
+                ->whereNotNull('file_media_id')
                 ->exists();
         }
 
         $rules = [
             'title' => ['required', 'string', 'max:180'],
             'excerpt' => ['nullable', 'string', 'max:500'],
-            'institution_category_id' => ['required', 'integer', 'min:1', Rule::exists('categories', 'id')->where('category_type_id', Category::typeId('institution'))],
-            'category_id' => ['required', 'integer', 'min:1', Rule::exists('categories', 'id')->where('category_type_id', Category::typeId('note'))],
+            'institution_category_id' => [$shouldPublish ? 'required' : 'nullable', 'integer', 'min:1', Rule::exists('categories', 'id')->where('category_type_id', Category::typeId('institution'))],
+            'category_id' => [$shouldPublish ? 'required' : 'nullable', 'integer', 'min:1', Rule::exists('categories', 'id')->where('category_type_id', Category::typeId('note'))],
             'status' => ['nullable', 'string', Rule::in(['draft', 'published'])],
             'base_price' => [$shouldPublish ? 'required' : 'nullable', 'integer', 'min:0', 'max:2000000000'],
             'sale_price' => ['nullable', 'integer', 'min:0', 'max:2000000000', 'prohibits:discount_type,discount_value'],
@@ -265,7 +247,7 @@ class BookletController extends Controller
             ],
         ];
 
-        $validated = $request->validate($rules);
+        $validated = $request->validate($rules, $this->productValidationMessages(), $this->productValidationAttributes());
 
         $baseSlug = Str::slug((string) $validated['title'], '-');
         if ($baseSlug === '') {
@@ -292,7 +274,7 @@ class BookletController extends Controller
                 }
             }
         } elseif ($product && $product->exists) {
-            $existing = $product->preview_image_media_ids;
+            $existing = $product->booklet?->preview_image_media_ids;
             $previewImageIds = is_array($existing) ? array_values(array_map('intval', $existing)) : null;
         }
 
@@ -313,11 +295,11 @@ class BookletController extends Controller
             'published_at' => $status === 'published' ? $publishedAt : null,
             'thumbnail_media_id' => $thumbnailMedia?->id,
             'remove_cover_image' => $request->boolean('remove_cover_image'),
-            'preview_pdf_media_id' => $samplePdfMedia?->id ?? ($product?->preview_pdf_media_id ?? null),
+            'preview_pdf_media_id' => $samplePdfMedia?->id ?? ($product?->booklet?->sample_pdf_media_id ?? null),
             'preview_image_media_ids' => $previewImageIds,
-            'booklet_file_media_id' => $bookletFileMedia?->id,
-            'institution_category_id' => (int) $validated['institution_category_id'],
-            'category_id' => (int) $validated['category_id'],
+            'booklet_file_media_id' => $bookletFileMedia?->id ?? ($product?->booklet?->file_media_id ?? null),
+            'institution_category_id' => isset($validated['institution_category_id']) ? (int) $validated['institution_category_id'] : null,
+            'category_id' => isset($validated['category_id']) ? (int) $validated['category_id'] : null,
         ];
     }
 

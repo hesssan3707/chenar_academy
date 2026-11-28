@@ -338,7 +338,12 @@ html[data-theme='admin'] .panel {
 }
 
 .product-detail__video {
-    width: 100%;
+    display: block;
+    width: min(100%, 720px);
+    max-height: 60vh;
+    aspect-ratio: 16 / 9;
+    object-fit: contain;
+    margin-inline: auto;
     border-radius: 14px;
     border: 1px solid var(--ds-border);
     background: rgba(0, 0, 0, 0.2);

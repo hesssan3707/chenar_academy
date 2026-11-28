@@ -36,7 +36,7 @@
                         @foreach ($categories->take(24) as $category)
                             @php($coverPath = (string) ($category->coverMedia?->path ?? ''))
                             @php($coverPath = $coverPath !== '' ? str_replace('\\', '/', $coverPath) : '')
-                            @php($coverUrl = (($category->coverMedia?->disk ?? null) === 'public' && $coverPath !== '') ? Storage::disk('public')->url($coverPath) : $placeholderThumb)
+                            @php($coverUrl = (($category->coverMedia?->disk ?? null) === 'public' && ($category->coverMedia?->id ?? null)) ? route('media.stream', $category->coverMedia->id) : $placeholderThumb)
                             <a href="{{ route('videos.index', ['category' => $category->slug]) }}" 
                                 class="card-category" style="background-image: url('{{ $coverUrl }}'); background-size: cover; background-position: center;">
                                  <div class="card-category__overlay">
@@ -59,10 +59,10 @@
                 @else
                     <div data-uni-wheel style="max-width: 100%;">
                         <div class="cluster" style="justify-content: center; gap: 8px; margin-bottom: 12px;">
-                            <button class="btn btn--ghost btn--sm" type="button" data-uni-wheel-prev aria-label="قبلی">
+                            <button class="btn btn--ghost btn--sm uni-wheel-switch" type="button" data-uni-wheel-prev aria-label="قبلی">
                                 ↑ <span data-uni-wheel-prev-label></span>
                             </button>
-                            <button class="btn btn--ghost btn--sm" type="button" data-uni-wheel-next aria-label="بعدی">
+                            <button class="btn btn--ghost btn--sm uni-wheel-switch" type="button" data-uni-wheel-next aria-label="بعدی">
                                 ↓ <span data-uni-wheel-next-label></span>
                             </button>
                         </div>
@@ -83,7 +83,7 @@
                                             @foreach ($videos as $video)
                                                 <div class="card-product">
                                                     <a href="{{ $video->type === 'course' ? route('courses.show', $video->slug) : route('products.show', $video->slug) }}" class="block">
-                                                        @php($thumbUrl = ($video->thumbnailMedia?->disk ?? null) === 'public' && ($video->thumbnailMedia?->path ?? null) ? Storage::disk('public')->url($video->thumbnailMedia->path) : $placeholderThumb)
+                                                        @php($thumbUrl = ($video->thumbnailMedia?->disk ?? null) === 'public' && ($video->thumbnailMedia?->path ?? null) ? route('media.stream', $video->thumbnailMedia->id) : $placeholderThumb)
                                                         <div class="spa-cover group" style="margin-bottom: 5px;">
                                                             <img src="{{ $thumbUrl }}" alt="{{ $video->title }}" loading="lazy" onerror="this.onerror=null;this.src='{{ $placeholderThumb }}';">
                                                             <div class="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition-colors"></div>
@@ -107,14 +107,14 @@
                                                                 @if($video->hasDiscount())
                                                                     <div class="card-price-stack card-price-stack--discount">
                                                                         <span class="text-xs text-muted line-through">{{ number_format($originalPrice) }}</span>
-                                                                        <span class="card-price-amount text-brand font-bold">{{ number_format($finalPrice) }} <span class="text-xs">{{ $currencyUnit }}</span></span>
+                                                                        <span class="card-price-amount text-brand font-bold">{{ $video->isFree() ? 'رایگان' : number_format($finalPrice).' '.$currencyUnit }}</span>
                                                                     </div>
                                                                 @else
                                                                     <div class="card-price-stack">
-                                                                        <span class="card-price-amount text-brand font-bold">{{ number_format($finalPrice) }} <span class="text-xs">{{ $currencyUnit }}</span></span>
+                                                                        <span class="card-price-amount text-brand font-bold">{{ $video->isFree() ? 'رایگان' : number_format($finalPrice).' '.$currencyUnit }}</span>
                                                                     </div>
                                                                 @endif
-                                                                <form method="post" action="{{ route('cart.items.store') }}" class="cart-inline-form">
+                                                                <form method="post" action="{{ $video->isFree() ? route('checkout.free', $video->id) : route('cart.items.store') }}" class="cart-inline-form">
                                                                     @csrf
                                                                     <input type="hidden" name="product_id" value="{{ $video->id }}">
                                                                     <button class="cart-inline-icon" type="submit" aria-label="افزودن به سبد خرید">

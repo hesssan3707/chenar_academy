@@ -25,7 +25,7 @@
                 <form method="post"
                     action="{{ $isEdit ? route('admin.videos.update', $videoProduct->id) : route('admin.videos.store') }}"
                     enctype="multipart/form-data"
-                    class="stack stack--sm"
+                    class="stack stack--sm admin-catalog-product-form"
                     id="video-form"
                     data-discount-unit-form
                     data-currency-unit="{{ $commerceCurrencyLabel ?? 'ریال' }}">
@@ -48,7 +48,7 @@
                         <label class="field">
                             <span class="field__label">نوع دانشگاه</span>
                             @php($institutionValue = old('institution_category_id', (string) ($videoProduct->institution_category_id ?? '')))
-                            <select name="institution_category_id" required>
+                            <select name="institution_category_id">
                                 <option value="" @selected($institutionValue === '')>—</option>
                                 @foreach ($institutions as $institution)
                                     <option value="{{ $institution->id }}" @selected((string) $institution->id === (string) $institutionValue)>
@@ -64,7 +64,7 @@
                         <label class="field">
                             <span class="field__label">دسته‌بندی</span>
                             @php($categoryValue = old('category_id', (string) ($isEdit ? ($videoProduct?->categories()->where('type', 'video')->value('categories.id') ?? '') : '')))
-                            <select name="category_id" required>
+                            <select name="category_id">
                                 <option value="" @selected($categoryValue === '')>—</option>
                                 @foreach ($categories as $category)
                                     <option value="{{ $category->id }}" @selected((string) $category->id === (string) $categoryValue)>
@@ -85,26 +85,44 @@
                             'previewLabel' => 'پیش‌نمایش کاور ویدیو',
                         ])
 
-                        <label class="field">
-                            <span class="field__label">پیش‌نمایش (ویدیو کوتاه)</span>
+                        <div class="field admin-file-field" data-preview-media-field>
+                            <span class="field__label">پیش‌نمایش ویدیو <span class="field__hint">کلیپ معرفی کوتاه؛ حداکثر {{ number_format(($previewVideoMaxKb ?? 2048) / 1024, 1) }} مگابایت.</span></span>
+                            <input type="hidden" name="preview_media_id" value="{{ old('preview_media_id', (string) ($video?->preview_media_id ?? '')) }}">
+                            <div class="cluster" style="gap: 8px;">
+                                <button class="btn btn--ghost btn--sm" type="button" data-open-video-preview-picker>انتخاب از رسانه‌ها</button>
+                                <button class="btn btn--ghost btn--sm" type="button" data-clear-video-preview @if (! old('preview_media_id', $video?->preview_media_id)) hidden @endif>پاک کردن انتخاب</button>
+                            </div>
+                            <span class="field__hint" data-preview-media-selection>@if (old('preview_media_id', $video?->preview_media_id)) رسانه شماره {{ old('preview_media_id', $video?->preview_media_id) }} انتخاب شده است.@else یک ویدیو از کتابخانه رسانه انتخاب کنید.@endif</span>
                             <input type="file" name="preview_video" accept="video/*">
+                            <div class="admin-saved-preview" data-selected-preview-player hidden><video controls preload="metadata" playsinline></video></div>
+                            <label class="admin-file-remove"><input type="checkbox" name="remove_preview_video" value="1" data-remove-preview-video> حذف پیش‌نمایش فعلی</label>
+                            @if ($isEdit && ($video?->preview_media_id ?? null))
+                                <div class="admin-saved-preview" data-existing-preview-player>
+                                    <video controls preload="metadata" playsinline>
+                                        <source src="{{ route('products.preview', $videoProduct->slug) }}">
+                                    </video>
+                                    <span class="field__hint">فایل ذخیره‌شده: {{ $video->previewMedia?->original_name ?? 'ویدیوی پیش‌نمایش' }}</span>
+                                </div>
+                            @endif
                             @error('preview_video')
                                 <div class="field__error">{{ $message }}</div>
                             @enderror
-                        </label>
+                            @error('preview_media_id')
+                                <div class="field__error">{{ $message }}</div>
+                            @enderror
+                        </div>
                     </div>
 
                     <label class="field">
-                        <span class="field__label">لینک ویدیو (URL)</span>
+                        <span class="field__label">لینک ویدیو (URL) <span class="field__hint">آدرس MP4 یا صفحهٔ پخش؛ کد embed آپارات هم پذیرفته می‌شود.</span></span>
                         <input type="text" name="video_url" dir="ltr" placeholder="لینک مستقیم MP4 یا کد iframe پلیر" value="{{ old('video_url', (string) ($video->video_url ?? '')) }}">
-                        <span class="field__hint">لینک مستقیم MP4 یا تگ iframe پلیر را وارد کنید (مثلاً با &lt;iframe شروع شود). برای آروان‌واد، تگ iframe بخش Embed را کپی کنید؛ کدهای style/div را وارد نکنید.</span>
                         @error('video_url')
                             <div class="field__error">{{ $message }}</div>
                         @enderror
                     </label>
 
-                    <label class="field">
-                        <span class="field__label">فایل ویدیو (کامل)</span>
+                    <label class="field admin-file-field">
+                        <span class="field__label">فایل ویدیوی کامل <span class="field__hint">نسخهٔ اصلی ویدیو در فضای محافظت‌شده ذخیره می‌شود؛ با لینک ویدیو هم‌زمان پر نشود.</span></span>
                         <input type="file" name="video_file" accept="video/*">
                         @error('video_file')
                             <div class="field__error">{{ $message }}</div>
@@ -196,4 +214,61 @@
             </div>
         </div>
     </section>
+    <div class="admin-modal" data-video-preview-picker data-media-index-url="{{ route('admin.media.index') }}" hidden>
+        <div class="admin-modal__backdrop" data-video-preview-picker-close></div>
+        <div class="admin-modal__panel">
+            <div class="admin-modal__header">
+                <div class="admin-modal__title">انتخاب ویدیوی پیش‌نمایش</div>
+                <button class="btn btn--ghost btn--sm" type="button" data-video-preview-picker-close>بستن</button>
+            </div>
+            <iframe class="admin-modal__frame" data-video-preview-picker-frame title="Video preview media picker"></iframe>
+        </div>
+    </div>
+    <script>
+        (() => {
+            const modal = document.querySelector('[data-video-preview-picker]');
+            const frame = modal?.querySelector('[data-video-preview-picker-frame]');
+            const form = document.querySelector('#video-form');
+            const field = form?.querySelector('[data-preview-media-field]');
+            const mediaId = field?.querySelector('input[name="preview_media_id"]');
+            const player = field?.querySelector('[data-selected-preview-player]');
+            const existingPlayer = field?.querySelector('[data-existing-preview-player]');
+            const remove = field?.querySelector('[data-remove-preview-video]');
+            const open = () => {
+                if (!modal || !frame) return;
+                frame.src = modal.dataset.mediaIndexUrl + '?picker=1&field=preview_media_id';
+                modal.hidden = false;
+                document.body.classList.add('has-modal');
+            };
+            const close = () => {
+                if (!modal || !frame) return;
+                modal.hidden = true;
+                frame.src = 'about:blank';
+                document.body.classList.remove('has-modal');
+            };
+            form?.querySelector('[data-open-video-preview-picker]')?.addEventListener('click', open);
+            modal?.querySelectorAll('[data-video-preview-picker-close]')?.forEach((button) => button.addEventListener('click', close));
+            field?.querySelector('[data-clear-video-preview]')?.addEventListener('click', () => {
+                if (mediaId) mediaId.value = '';
+                if (player) player.hidden = true;
+                if (existingPlayer) existingPlayer.hidden = true;
+                if (remove) remove.checked = true;
+                field.querySelector('[data-preview-media-selection]').textContent = 'هیچ ویدیویی انتخاب نشده است.';
+                field.querySelector('[data-clear-video-preview]').hidden = true;
+            });
+            window.addEventListener('message', (event) => {
+                if (event.origin !== window.location.origin || event.data?.type !== 'admin-media-picked' || event.data?.field !== 'preview_media_id') return;
+                if (mediaId) mediaId.value = String(event.data.mediaId || '');
+                if (remove) remove.checked = false;
+                if (player && event.data.streamUrl) {
+                    player.querySelector('video').src = event.data.streamUrl;
+                    player.hidden = false;
+                }
+                if (existingPlayer) existingPlayer.hidden = true;
+                field.querySelector('[data-preview-media-selection]').textContent = 'رسانه شماره ' + event.data.mediaId + ' انتخاب شد.';
+                field.querySelector('[data-clear-video-preview]').hidden = false;
+                close();
+            });
+        })();
+    </script>
 @endsection

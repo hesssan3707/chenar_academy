@@ -42,8 +42,12 @@
                                     <div class="cart-item__title">{{ $item->product?->title ?? 'محصول نامشخص' }}</div>
                                 </div>
                                 <div class="cart-item__price">
-                                    <span class="price" dir="ltr">{{ number_format((int) ($item->unit_price ?? 0)) }}</span>
-                                    <span class="price__unit">{{ $currencyUnit ?? 'تومان' }}</span>
+                                    @if ($item->product?->isFree())
+                                        <span class="price__unit">رایگان</span>
+                                    @else
+                                        <span class="price" dir="ltr">{{ number_format((int) ($item->unit_price ?? 0)) }}</span>
+                                        <span class="price__unit">{{ $currencyUnit ?? 'تومان' }}</span>
+                                    @endif
                                 </div>
                                 <div class="cart-item__actions">
                                     <form method="post" action="{{ route('cart.items.destroy', $item->id) }}">

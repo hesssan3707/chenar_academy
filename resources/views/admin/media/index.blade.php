@@ -7,6 +7,7 @@
         <div class="container">
             @php($isPicker = $isPicker ?? request()->boolean('picker'))
             @php($pickerField = (string) request('field', ''))
+            @php($canUploadVideo = $isPicker && $pickerField === 'preview_media_id')
 
             <div class="admin-page-header">
                 <div class="admin-page-header__titles">
@@ -25,13 +26,14 @@
             @if ($isPicker)
                 <div class="panel" style="margin-bottom: 18px;">
                     <form method="post" action="{{ route('admin.media.store', ['picker' => 1, 'field' => $pickerField]) }}"
-                        enctype="multipart/form-data" data-picker-upload-form class="cluster"
+                        enctype="multipart/form-data" data-picker-upload-form class="cluster media-picker-upload {{ $canUploadVideo ? 'media-picker-upload--video' : '' }}"
                         style="gap: 12px; align-items: flex-end; flex-wrap: wrap;">
                         @csrf
-                        <input type="hidden" name="disk" value="public">
+                        <input type="hidden" name="disk" value="{{ $canUploadVideo ? 'videos' : 'public' }}">
                         <label class="field" style="flex: 1 1 240px; margin: 0;">
                             <span class="field__label">آپلود تصویر جدید</span>
-                            <input type="file" name="file" accept="image/*" data-picker-upload-file required>
+                            @if ($canUploadVideo)<span class="field__hint">آپلود ویدیوی پیش‌نمایش؛ حداکثر {{ number_format(($mediaUploadMaxKb ?? 102400) / 1024, 1) }} مگابایت.</span>@endif
+                            <input type="file" name="file" accept="{{ $canUploadVideo ? 'video/*' : 'image/*' }}" data-picker-upload-file required>
                         </label>
                         <button class="btn btn--primary" type="submit" data-picker-upload-submit>آپلود</button>
                     </form>
@@ -51,6 +53,8 @@
                     @foreach ($mediaItems as $media)
                         @php($mime = strtolower((string) ($media->mime_type ?? '')))
                         @php($isImage = $mime !== '' && str_starts_with($mime, 'image/'))
+                        @php($isVideo = $mime !== '' && str_starts_with($mime, 'video/'))
+                        @php($isPdf = $mime === 'application/pdf' || strtolower(pathinfo((string) ($media->original_name ?? ''), PATHINFO_EXTENSION)) === 'pdf')
                         @php($isPublic = (string) ($media->disk ?? '') === 'public')
                         @php($canPreview = (string) ($media->path ?? '') !== '')
                         @php($url = $canPreview ? route('admin.media.stream', $media->id) : null)
@@ -63,11 +67,21 @@
                                     data-picker-field="{{ $pickerField }}"
                                     data-picker-stream-url="{{ $url ?? '' }}"
                                     data-picker-is-image="{{ $isImage ? '1' : '0' }}"
+                                    data-picker-is-video="{{ $isVideo ? '1' : '0' }}"
                                     data-picker-is-public="{{ $isPublic ? '1' : '0' }}"
                                 @endif
                             >
                                 @if ($isImage && $url)
                                     <img src="{{ $url }}" alt="" loading="lazy">
+                                @elseif ($isVideo)
+                                    <div class="media-item__icon media-item__icon--video">
+                                        <svg width="30" height="30" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                                            <rect x="3" y="5" width="18" height="14" rx="3" stroke="currentColor" stroke-width="1.7"/>
+                                            <path d="m10 9 5 3-5 3V9Z" fill="currentColor"/>
+                                        </svg>
+                                    </div>
+                                @elseif ($isPdf)
+                                    <div class="media-item__icon media-item__icon--pdf" aria-label="PDF">PDF</div>
                                 @else
                                     <div class="media-item__icon">
                                         <svg width="28" height="28" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -98,7 +112,7 @@
 
                             <div class="media-item__actions" style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
                                 @if ($isPicker)
-                                    @if ($isImage && $isPublic)
+                                    @if (($pickerField === 'preview_media_id' && $isVideo) || ($isImage && $isPublic))
                                         <button class="btn btn--primary btn--sm" type="button"
                                             data-picker-select="{{ $media->id }}"
                                             data-picker-field="{{ $pickerField }}"
@@ -190,8 +204,10 @@
                 if (thumbLink) {
                     event.preventDefault();
                     const isImage = thumbLink.getAttribute('data-picker-is-image') === '1';
+                    const isVideo = thumbLink.getAttribute('data-picker-is-video') === '1';
                     const isPublic = thumbLink.getAttribute('data-picker-is-public') === '1';
-                    if (!isImage || !isPublic) return;
+                    const isPreviewVideo = pickerField === 'preview_media_id' && isVideo;
+                    if (!(isPreviewVideo || (isImage && isPublic))) return;
                     sendPick(
                         thumbLink.getAttribute('data-picker-media-id'),
                         thumbLink.getAttribute('data-picker-field'),
@@ -324,6 +340,7 @@
                             thumb.setAttribute('data-picker-media-id', String(m.id));
                             thumb.setAttribute('data-picker-field', pickerField);
                             thumb.setAttribute('data-picker-is-image', m.is_image ? '1' : '0');
+                            thumb.setAttribute('data-picker-is-video', m.is_video ? '1' : '0');
                             thumb.setAttribute('data-picker-is-public', m.is_public ? '1' : '0');
                             if (m.is_image && m.stream_url) {
                                 const img = document.createElement('img');
@@ -331,6 +348,17 @@
                                 img.alt = '';
                                 img.loading = 'lazy';
                                 thumb.appendChild(img);
+                            } else {
+                                const icon = document.createElement('div');
+                                icon.className = 'media-item__icon' + (m.is_video ? ' media-item__icon--video' : (m.is_pdf ? ' media-item__icon--pdf' : ''));
+                                if (m.is_video) {
+                                    icon.innerHTML = '<svg width="30" height="30" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3" stroke="currentColor" stroke-width="1.7"/><path d="m10 9 5 3-5 3V9Z" fill="currentColor"/></svg>';
+                                } else if (m.is_pdf) {
+                                    icon.textContent = 'PDF';
+                                } else {
+                                    icon.textContent = 'FILE';
+                                }
+                                thumb.appendChild(icon);
                             }
 
                             const meta = document.createElement('div');
@@ -362,7 +390,7 @@
                             actions.className = 'media-item__actions';
                             actions.style.cssText = 'display: flex; gap: 6px; align-items: center; flex-wrap: wrap;';
 
-                            if (m.is_image && m.is_public) {
+                            if ((pickerField === 'preview_media_id' && m.is_video) || (m.is_image && m.is_public)) {
                                 const selectBtn = document.createElement('button');
                                 selectBtn.className = 'btn btn--primary btn--sm';
                                 selectBtn.type = 'button';

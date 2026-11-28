@@ -37,8 +37,12 @@
                                     <div class="checkout-item__title">{{ $item->product?->title ?? 'محصول' }}</div>
                                 </div>
                         <div class="checkout-item__price">
-                            <span class="price" dir="ltr">{{ number_format((int) $item->unit_price) }}</span>
-                                    <span class="price__unit">{{ $currencyUnit ?? 'تومان' }}</span>
+                            @if ($item->product?->isFree())
+                                <span class="price__unit">رایگان</span>
+                            @else
+                                <span class="price" dir="ltr">{{ number_format((int) $item->unit_price) }}</span>
+                                <span class="price__unit">{{ $currencyUnit ?? 'تومان' }}</span>
+                            @endif
                                 </div>
                             </div>
                         @endforeach
@@ -116,9 +120,11 @@
                         <div class="stack stack--sm">
                             <form method="post" action="{{ route('checkout.pay') }}">
                                 @csrf
-                            <button class="btn btn--payment w-full" style="width: 100%;" type="submit">پرداخت آنلاین</button>
+                            <button class="btn btn--payment w-full" style="width: 100%;" type="submit">{{ (int) ($payableAmount ?? 0) === 0 ? 'ثبت سفارش و دریافت محصولات' : 'پرداخت آنلاین' }}</button>
                             </form>
-                            <a class="btn btn--ghost w-full" href="{{ route('checkout.card-to-card.show') }}">پرداخت کارت‌به‌کارت</a>
+                            @if ((int) ($payableAmount ?? 0) > 0)
+                                <a class="btn btn--ghost w-full" href="{{ route('checkout.card-to-card.show') }}">پرداخت کارت‌به‌کارت</a>
+                            @endif
                             <a class="btn btn--ghost w-full" href="{{ route('cart.index') }}">سبد خرید</a>
                         </div>
                     </div>

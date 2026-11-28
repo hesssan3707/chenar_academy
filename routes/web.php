@@ -209,6 +209,7 @@ Route::prefix('videos')->name('videos.')->group(function () {
 Route::prefix('courses')->name('courses.')->group(function () {
     Route::get('/', fn () => redirect()->route('products.index', request()->query(), 301))->name('index');
     Route::get('/{slug}/lessons/{lesson}/preview', [CourseController::class, 'streamPreviewLesson'])->name('lessons.preview');
+    Route::get('/{slug}/lessons/{lesson}/stream', [CourseController::class, 'streamLesson'])->name('lessons.stream');
     Route::get('/{slug}', [CourseController::class, 'show'])->name('show');
 });
 
@@ -216,6 +217,8 @@ Route::prefix('products')->name('products.')->group(function () {
     Route::get('/', [ProductController::class, 'index'])->name('index');
     Route::get('/all', fn () => redirect()->route('products.index', request()->query(), 301));
     Route::get('/{slug}/preview', [ProductController::class, 'streamPreview'])->name('preview');
+    Route::get('/{slug}/stream', [ProductController::class, 'streamContent'])->name('stream');
+    Route::get('/{slug}/booklet/stream', [ProductController::class, 'streamBooklet'])->name('booklet.stream');
     Route::get('/{slug}', [ProductController::class, 'show'])->name('show');
     Route::post('/{slug}/reviews', [ProductController::class, 'storeReview'])->middleware('auth')->name('reviews.store');
 });
@@ -274,6 +277,8 @@ Route::prefix('cart')->name('cart.')->group(function () {
 // Fake Gateway routes (only active in appropriate environments)
 Route::get('/fake-gateway', [FakePaymentGatewayController::class, 'show'])->name('fake-gateway.show');
 Route::post('/fake-gateway', [FakePaymentGatewayController::class, 'process'])->name('fake-gateway.process');
+
+Route::post('/checkout/free/{product}', [CheckoutController::class, 'claimFree'])->name('checkout.free');
 
 Route::prefix('checkout')->name('checkout.')->middleware('auth')->group(function () {
     Route::get('/', [CheckoutController::class, 'index'])->name('index');

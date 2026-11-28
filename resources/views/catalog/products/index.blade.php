@@ -35,42 +35,22 @@
             @php($categories = $categories ?? collect())
             @php($products = $products ?? collect())
 
-            @if (! $activeType)
-                <div class="cluster mb-6">
-                    <a class="btn btn--primary" href="{{ route('products.index') }}">همه</a>
-                    <a class="btn btn--ghost" href="{{ route('products.index', ['type' => 'note']) }}">جزوه‌ها</a>
-                    <a class="btn btn--ghost" href="{{ route('products.index', ['type' => 'video']) }}">ویدیوها</a>
-                </div>
-            @endif
+            <div class="cluster mb-6 products-type-filter-bar">
+                <a class="btn {{ ! $activeType ? 'btn--primary' : 'btn--ghost' }}" href="{{ route('products.index') }}">همه</a>
+                <a class="btn {{ $activeType === 'note' ? 'btn--primary' : 'btn--ghost' }}" href="{{ route('products.index', ['type' => 'note']) }}">جزوه‌ها</a>
+                <a class="btn {{ $activeType === 'video' ? 'btn--primary' : 'btn--ghost' }}" href="{{ route('products.index', ['type' => 'video']) }}">ویدیوها</a>
+            </div>
 
-            @if ($activeType && in_array($activeType, ['note', 'video'], true) && ! ($activeCategory ?? null))
-                @if ($categories->isEmpty())
-                    <div class="text-muted">دسته‌بندی فعالی برای نمایش وجود ندارد.</div>
-                @else
-                    <div class="h-scroll-container">
-                        @foreach ($categories as $category)
-                            @php($coverUrl = (($category->coverMedia?->disk ?? null) === 'public' && ($category->coverMedia?->path ?? null)) ? Storage::disk('public')->url($category->coverMedia->path) : $placeholderThumb)
-                            <a href="{!! route('products.index', ['type' => $activeType, 'category' => $category->slug]) !!}" class="card-category" style="background-image: url('{{ $coverUrl }}'); background-size: cover; background-position: center; width: 200px;">
-                                <div class="card-category__overlay">
-                                    <h3 class="card-category__title">{{ $category->title }}</h3>
-                                </div>
-                                <div class="info text-xs">
-                                    {{ $category->products_count ?? 0 }} آیتم
-                                </div>
-                            </a>
-                        @endforeach
-                    </div>
-                @endif
-            @elseif ($activeType && in_array($activeType, ['note', 'video'], true) && ($activeCategory ?? null))
+            @if ($activeType && in_array($activeType, ['note', 'video'], true))
                 @php($institutionGroups = $products->groupBy(fn ($p) => (int) ($p->institution_category_id ?? 0)))
                 @php($institutionGroups = $institutionGroups->sortBy(fn ($group) => (string) ($group->first()?->institutionCategory?->title ?? '')))
 
                 <div data-uni-wheel style="max-width: 100%;">
                     <div class="cluster" style="justify-content: center; gap: 8px; margin-bottom: 12px;">
-                        <button class="btn btn--ghost btn--sm" type="button" data-uni-wheel-prev aria-label="قبلی">
+                        <button class="btn btn--ghost btn--sm uni-wheel-switch" type="button" data-uni-wheel-prev aria-label="قبلی">
                             ↑ <span data-uni-wheel-prev-label></span>
                         </button>
-                        <button class="btn btn--ghost btn--sm" type="button" data-uni-wheel-next aria-label="بعدی">
+                        <button class="btn btn--ghost btn--sm uni-wheel-switch" type="button" data-uni-wheel-next aria-label="بعدی">
                             ↓ <span data-uni-wheel-next-label></span>
                         </button>
                     </div>
@@ -89,7 +69,7 @@
                                             @php($purchased = in_array($product->id, ($purchasedProductIds ?? []), true))
                                             <div class="card-product">
                                                 <a href="{{ $product->type === 'course' ? route('courses.show', $product->slug) : route('products.show', $product->slug) }}" class="block">
-                                                    @php($thumbUrl = ($product->thumbnailMedia?->disk ?? null) === 'public' && ($product->thumbnailMedia?->path ?? null) ? Storage::disk('public')->url($product->thumbnailMedia->path) : $placeholderThumb)
+                                                    @php($thumbUrl = ($product->thumbnailMedia?->disk ?? null) === 'public' && ($product->thumbnailMedia?->path ?? null) ? route('media.stream', $product->thumbnailMedia->id) : $placeholderThumb)
                                                     <div class="spa-cover" style="margin-bottom: 5px;">
                                                         <img src="{{ $thumbUrl }}" alt="{{ $product->title }}" loading="lazy" onerror="this.onerror=null;this.src='{{ $placeholderThumb }}';">
                                                         <div class="absolute top-0 left-0 right-0 flex gap-2 p-2">
@@ -115,15 +95,15 @@
                                                         @if($product->hasDiscount())
                                                             <div class="card-price-stack card-price-stack--discount">
                                                                 <span class="text-xs text-muted line-through">{{ number_format($originalPrice) }}</span>
-                                                                <span class="card-price-amount text-brand font-bold">{{ number_format($finalPrice) }} <span class="text-xs">{{ $currencyUnit }}</span></span>
+                                                                <span class="card-price-amount text-brand font-bold">{{ $product->isFree() ? 'رایگان' : number_format($finalPrice).' '.$currencyUnit }}</span>
                                                             </div>
                                                         @else
                                                             <div class="card-price-stack">
-                                                                <span class="card-price-amount text-brand font-bold">{{ number_format($finalPrice) }} <span class="text-xs">{{ $currencyUnit }}</span></span>
+                                                                <span class="card-price-amount text-brand font-bold">{{ $product->isFree() ? 'رایگان' : number_format($finalPrice).' '.$currencyUnit }}</span>
                                                             </div>
                                                         @endif
                                                         @if (! $purchased)
-                                                            <form method="post" action="{{ route('cart.items.store') }}" class="cart-inline-form">
+                                                            <form method="post" action="{{ $product->isFree() ? route('checkout.free', $product->id) : route('cart.items.store') }}" class="cart-inline-form">
                                                                 @csrf
                                                                 <input type="hidden" name="product_id" value="{{ $product->id }}">
                                                                 <button class="cart-inline-icon" type="submit" aria-label="افزودن به سبد خرید">
@@ -154,7 +134,7 @@
                             @php($purchased = in_array($product->id, ($purchasedProductIds ?? []), true))
                             <div class="card-product">
                                 <a href="{{ $product->type === 'course' ? route('courses.show', $product->slug) : route('products.show', $product->slug) }}" class="block">
-                                @php($thumbUrl = ($product->thumbnailMedia?->disk ?? null) === 'public' && ($product->thumbnailMedia?->path ?? null) ? Storage::disk('public')->url($product->thumbnailMedia->path) : $placeholderThumb)
+                                @php($thumbUrl = ($product->thumbnailMedia?->disk ?? null) === 'public' && ($product->thumbnailMedia?->path ?? null) ? route('media.stream', $product->thumbnailMedia->id) : $placeholderThumb)
                                 <div class="spa-cover" style="margin-bottom: 5px;">
                                     <img src="{{ $thumbUrl }}" alt="{{ $product->title }}" loading="lazy" onerror="this.onerror=null;this.src='{{ $placeholderThumb }}';">
                                     <div class="absolute top-0 left-0 right-0 flex gap-2 p-2">
@@ -178,15 +158,15 @@
                                             @if($product->hasDiscount())
                                                 <div class="card-price-stack flex flex-col">
                                                     <span class="text-xs text-muted line-through">{{ number_format($originalPrice) }}</span>
-                                                    <span class="card-price-amount text-brand font-bold">{{ number_format($finalPrice) }} <span class="text-xs">{{ $currencyUnit }}</span></span>
+                                                    <span class="card-price-amount text-brand font-bold">{{ $product->isFree() ? 'رایگان' : number_format($finalPrice).' '.$currencyUnit }}</span>
                                                 </div>
                                             @else
                                                 <div class="card-price-stack">
-                                                    <span class="card-price-amount text-brand font-bold">{{ number_format($finalPrice) }} <span class="text-xs">{{ $currencyUnit }}</span></span>
+                                                    <span class="card-price-amount text-brand font-bold">{{ $product->isFree() ? 'رایگان' : number_format($finalPrice).' '.$currencyUnit }}</span>
                                                 </div>
                                             @endif
                                             @if (! $purchased)
-                                                <form method="post" action="{{ route('cart.items.store') }}" class="cart-inline-form">
+                                                <form method="post" action="{{ $product->isFree() ? route('checkout.free', $product->id) : route('cart.items.store') }}" class="cart-inline-form">
                                                     @csrf
                                                     <input type="hidden" name="product_id" value="{{ $product->id }}">
                                                     <button class="cart-inline-icon" type="submit" aria-label="افزودن به سبد خرید">

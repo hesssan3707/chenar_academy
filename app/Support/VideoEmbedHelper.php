@@ -21,17 +21,14 @@ class VideoEmbedHelper
             return false;
         }
 
-        // Check if it starts with iframe tag
-        if (stripos($trimmed, '<iframe') !== 0 && stripos($trimmed, '< iframe') !== 0) {
+        $src = self::extractIframeSrc($trimmed);
+        if ($src === null || ! self::isAllowedEmbedUrl($src)) {
             return false;
         }
 
-        // Validate iframe tag has src attribute
-        if (preg_match('/<\s*iframe\s+[^>]*src\s*=\s*["\']?([^"\'>\s]+)["\']?[^>]*>/i', $trimmed)) {
-            return true;
-        }
-
-        return false;
+        return stripos($trimmed, '<iframe') === 0
+            || stripos($trimmed, '< iframe') === 0
+            || (stripos($trimmed, '<div') === 0 && stripos($trimmed, '<script') !== false);
     }
 
     /**
@@ -43,7 +40,9 @@ class VideoEmbedHelper
     public static function isUrl(string $value): bool
     {
         $trimmed = trim($value);
-        return !empty($trimmed) && filter_var($trimmed, FILTER_VALIDATE_URL) !== false;
+        return ! empty($trimmed)
+            && filter_var($trimmed, FILTER_VALIDATE_URL) !== false
+            && in_array(strtolower((string) parse_url($trimmed, PHP_URL_SCHEME)), ['http', 'https'], true);
     }
 
     /**
@@ -54,7 +53,9 @@ class VideoEmbedHelper
      */
     public static function isValidSource(string $value): bool
     {
-        return self::isIframe($value) || self::isUrl($value);
+        return self::isIframe($value)
+            || self::isDirectVideoUrl($value)
+            || self::normalizeEmbedUrl(trim($value)) !== null;
     }
 
     /**
@@ -72,13 +73,9 @@ class VideoEmbedHelper
         }
 
         // Extract the iframe tag up to and including the closing tag
-        if (preg_match('/<\s*iframe\s+[^>]*><\s*\/\s*iframe\s*>/is', $trimmed, $matches)) {
-            return $matches[0];
-        }
-
-        // If no closing tag, try to find just the opening tag and close it
-        if (preg_match('/<\s*iframe\s+[^>]*>/i', $trimmed, $matches)) {
-            return $matches[0] . '</iframe>';
+        $src = self::extractIframeSrc($trimmed);
+        if ($src !== null && self::isAllowedEmbedUrl($src)) {
+            return '<iframe src="'.htmlspecialchars($src, ENT_QUOTES, 'UTF-8').'" allowfullscreen></iframe>';
         }
 
         return null;
@@ -92,14 +89,71 @@ class VideoEmbedHelper
      */
     public static function extractIframeSrc(string $value): ?string
     {
-        if (!self::isIframe($value)) {
+        if (preg_match('/<\s*iframe\b[^>]*\bsrc\s*=\s*(["\'])(.*?)\1/i', $value, $matches)) {
+            return self::normalizeEmbedUrl(html_entity_decode($matches[2], ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+        }
+
+        // Aparat's official embed snippet wraps a player script in a div.
+        if (preg_match('/<script\b[^>]*\bsrc\s*=\s*(["\'])(.*?)\1/i', $value, $matches)) {
+            return self::normalizeEmbedUrl(html_entity_decode($matches[2], ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+        }
+
+        return self::normalizeEmbedUrl(trim($value));
+    }
+
+    public static function isDirectVideoUrl(string $value): bool
+    {
+        if (! self::isUrl($value)) {
+            return false;
+        }
+
+        $path = strtolower((string) parse_url($value, PHP_URL_PATH));
+        return (bool) preg_match('/\.(mp4|m4v|webm|mov|ogv)(?:$|\/)/', $path);
+    }
+
+    private static function normalizeEmbedUrl(string $value): ?string
+    {
+        if (! self::isUrl($value)) {
             return null;
         }
 
-        if (preg_match('/src\s*=\s*["\']?([^"\'>\s]+)["\']?/i', $value, $matches)) {
-            return $matches[1];
+        $host = strtolower((string) parse_url($value, PHP_URL_HOST));
+        $path = (string) parse_url($value, PHP_URL_PATH);
+        if (in_array($host, ['aparat.com', 'www.aparat.com'], true)) {
+            if (preg_match('~^/embed/([a-zA-Z0-9_-]+)~', $path, $matches)
+                || preg_match('~/videohash/([a-zA-Z0-9_-]+)~', $path, $matches)
+                || preg_match('~^/v/([a-zA-Z0-9_-]+)~', $path, $matches)) {
+                return 'https://www.aparat.com/video/video/embed/videohash/'.$matches[1].'/vt/frame';
+            }
         }
 
-        return null;
+        if (in_array($host, ['youtube.com', 'www.youtube.com', 'youtu.be'], true)) {
+            $query = [];
+            parse_str((string) parse_url($value, PHP_URL_QUERY), $query);
+            $id = $host === 'youtu.be' ? trim($path, '/') : (string) ($query['v'] ?? '');
+            if ($id !== '' && preg_match('/^[a-zA-Z0-9_-]{6,20}$/', $id)) {
+                return 'https://www.youtube-nocookie.com/embed/'.$id;
+            }
+        }
+
+        if (in_array($host, ['vimeo.com', 'www.vimeo.com'], true) && preg_match('~^/(\d+)~', $path, $matches)) {
+            return 'https://player.vimeo.com/video/'.$matches[1];
+        }
+
+        return self::isAllowedEmbedUrl($value) ? $value : null;
+    }
+
+    private static function isAllowedEmbedUrl(string $value): bool
+    {
+        if (! self::isUrl($value)) {
+            return false;
+        }
+
+        $host = strtolower((string) parse_url($value, PHP_URL_HOST));
+        return in_array($host, [
+            'aparat.com', 'www.aparat.com',
+            'youtube.com', 'www.youtube.com', 'www.youtube-nocookie.com', 'youtu.be',
+            'player.vimeo.com', 'vimeo.com',
+        ], true);
     }
 }

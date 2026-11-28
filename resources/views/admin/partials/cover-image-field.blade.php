@@ -4,17 +4,31 @@
     $removeInputName = $removeInputName ?? 'remove_cover_image';
     $mediaId = isset($mediaId) && (int) $mediaId > 0 ? (int) $mediaId : null;
     $previewLabel = $previewLabel ?? 'پیش‌نمایش تصویر کاور';
+    $mediaPicker = (bool) ($mediaPicker ?? false);
+    $selectedMediaId = old('cover_media_id', (string) ($mediaId ?? ''));
     $markedForRemoval = $mediaId !== null && (string) old($removeInputName, '0') === '1';
 @endphp
 
-<div class="field" data-remove-media-field>
-    <span class="field__label">{{ $label }}</span>
+<div class="field admin-file-field" data-remove-media-field>
+    <span class="field__label">{{ $label }} <span class="field__hint">تصویر کاور؛ حداکثر ۵ مگابایت.</span></span>
 
-    @if ($mediaId !== null)
+    @if ($mediaPicker)
+        <input type="hidden" name="cover_media_id" value="{{ $selectedMediaId }}">
+        <div class="cluster">
+            <button type="button" class="btn btn--ghost btn--sm" data-open-media-picker="cover_media_id">انتخاب از رسانه‌ها</button>
+            <button type="button" class="btn btn--ghost btn--sm" data-clear-media-picker="cover_media_id">پاک کردن انتخاب</button>
+        </div>
+        @if ($mediaId !== null)
+            <input type="hidden" name="{{ $removeInputName }}" value="{{ $markedForRemoval ? '1' : '0' }}" data-remove-media-input>
+        @endif
+        <div class="post-cover-preview admin-cover-preview-selected" data-remove-media-preview data-cover-media-preview @if (! $selectedMediaId || $markedForRemoval) hidden @endif>
+            <img src="{{ $selectedMediaId ? route('admin.media.stream', $selectedMediaId) : '' }}" alt="" data-cover-media-image>
+        </div>
+    @elseif ($mediaId !== null)
         <input type="hidden" name="{{ $removeInputName }}" value="{{ $markedForRemoval ? '1' : '0' }}" data-remove-media-input>
 
         <div class="stack stack--xs" data-remove-media-preview @if ($markedForRemoval) hidden @endif>
-            <div class="post-cover-preview">
+            <div class="post-cover-preview admin-cover-preview-saved">
                 <button type="button"
                     class="btn btn--ghost"
                     style="all: unset; cursor: zoom-in; display: block; width: 100%; height: 100%;"
@@ -35,6 +49,10 @@
             <button type="button" class="btn btn--ghost btn--sm" data-remove-media-undo>بازگردانی</button>
         </div>
     @endif
+
+    <div class="post-cover-preview admin-cover-preview-local" data-local-media-preview hidden>
+        <img src="" alt="" data-local-media-preview-image>
+    </div>
 
     <input type="file" name="{{ $inputName }}" accept="image/*" data-remove-media-file>
     @error($inputName)

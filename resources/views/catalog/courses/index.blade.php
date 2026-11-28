@@ -20,7 +20,7 @@
                     @foreach ($courses as $course)
                         <div class="card-product">
                             <a href="{{ route('courses.show', $course->slug) }}" class="block">
-                             @php($thumbUrl = ($course->thumbnailMedia?->disk ?? null) === 'public' && ($course->thumbnailMedia?->path ?? null) ? Storage::disk('public')->url($course->thumbnailMedia->path) : $placeholderThumb)
+                             @php($thumbUrl = ($course->thumbnailMedia?->disk ?? null) === 'public' && ($course->thumbnailMedia?->path ?? null) ? route('media.stream', $course->thumbnailMedia->id) : $placeholderThumb)
                              <div class="spa-cover" style="margin-bottom: 5px;">
                                  <img src="{{ $thumbUrl }}" alt="{{ $course->title }}" loading="lazy" onerror="this.onerror=null;this.src='{{ $placeholderThumb }}';">
                                  <div class="absolute top-0 left-0 right-0 flex gap-2 p-2">
@@ -44,14 +44,14 @@
                                         @if($course->hasDiscount())
                                             <div class="card-price-stack card-price-stack--discount">
                                                 <span class="text-xs text-muted line-through">{{ number_format($originalPrice) }}</span>
-                                                <span class="card-price-amount text-brand font-bold">{{ number_format($finalPrice) }} <span class="text-xs">{{ $currencyUnit }}</span></span>
+                                                <span class="card-price-amount text-brand font-bold">{{ $course->isFree() ? 'رایگان' : number_format($finalPrice).' '.$currencyUnit }}</span>
                                             </div>
                                         @else
                                             <div class="card-price-stack">
-                                                <span class="card-price-amount text-brand font-bold">{{ number_format($finalPrice) }} <span class="text-xs">{{ $currencyUnit }}</span></span>
+                                                <span class="card-price-amount text-brand font-bold">{{ $course->isFree() ? 'رایگان' : number_format($finalPrice).' '.$currencyUnit }}</span>
                                             </div>
                                         @endif
-                                        <form method="post" action="{{ route('cart.items.store') }}" class="cart-inline-form">
+                                        <form method="post" action="{{ $course->isFree() ? route('checkout.free', $course->id) : route('cart.items.store') }}" class="cart-inline-form">
                                             @csrf
                                             <input type="hidden" name="product_id" value="{{ $course->id }}">
                                             <button class="cart-inline-icon" type="submit" aria-label="افزودن به سبد خرید">
