@@ -111,14 +111,14 @@
         <div class="spa-background__layer" data-bg-layer="b"></div>
     </div>
 
-    <div class="site-loader" id="site-loader" role="status" aria-live="polite" aria-label="در حال بارگذاری" style="position:fixed;inset:0;z-index:3000;display:flex;align-items:center;justify-content:center;background:rgba(8,12,22,.92);backdrop-filter:blur(10px);">
-        <div class="site-loader__inner" style="width:min(520px,92vw);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;">
+    <div class="site-loader" id="site-loader" role="status" aria-live="polite" aria-label="در حال بارگذاری">
+        <div class="site-loader__inner">
             @if (empty($spaLogoUrl))
-                <div class="site-loader__logo-slot" aria-hidden="true" style="width:min(280px,80vw);height:90px;border-radius:18px;border:1px dashed rgba(255,255,255,.12);background:rgba(255,255,255,.03);"></div>
+                <div class="site-loader__logo-slot" aria-hidden="true"></div>
             @else
                 <img class="site-loader__logo" src="{{ $spaLogoUrl }}" alt="{{ config('app.name') }}" style="width:min(320px,86vw);max-height:110px;object-fit:contain;display:block;">
             @endif
-            <div class="site-loader__hourglass" role="img" aria-label="در حال بارگذاری" style="color:var(--ds-brand);">
+            <div class="site-loader__hourglass" role="img" aria-label="در حال بارگذاری">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
                     stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg">
                     <path d="M6 2h12"></path>
@@ -246,7 +246,7 @@
                     <div id="login-password-group" data-login-section="password">
                         <div class="field">
                             <label class="field__label">رمز عبور</label>
-                            <div class="input-group">
+                            <div class="input-group input-group--password">
                                 <input type="password" name="password" class="field__input" dir="ltr">
                                 <button class="btn btn--sm" type="button" data-password-toggle aria-label="نمایش رمز عبور">
                                     <svg data-password-icon="show" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
@@ -312,7 +312,7 @@
                     </div>
                     <div class="field">
                         <label class="field__label">رمز عبور</label>
-                        <div class="input-group">
+                        <div class="input-group input-group--password">
                             <input type="password" name="password" class="field__input" dir="ltr" required>
                             <button class="btn btn--sm" type="button" data-password-toggle aria-label="نمایش رمز عبور">
                                 <svg data-password-icon="show" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
@@ -330,7 +330,7 @@
                     </div>
                     <div class="field">
                         <label class="field__label">تکرار رمز عبور</label>
-                        <div class="input-group">
+                        <div class="input-group input-group--password">
                             <input type="password" name="password_confirmation" class="field__input" dir="ltr" required>
                             <button class="btn btn--sm" type="button" data-password-toggle aria-label="نمایش رمز عبور">
                                 <svg data-password-icon="show" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
@@ -377,7 +377,7 @@
                     </div>
                     <div class="field">
                         <label class="field__label">رمز عبور جدید</label>
-                        <div class="input-group">
+                        <div class="input-group input-group--password">
                             <input type="password" name="password" class="field__input" dir="ltr" required>
                             <button class="btn btn--sm" type="button" data-password-toggle aria-label="نمایش رمز عبور">
                                 <svg data-password-icon="show" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
@@ -395,7 +395,7 @@
                     </div>
                     <div class="field">
                         <label class="field__label">تکرار رمز عبور جدید</label>
-                        <div class="input-group">
+                        <div class="input-group input-group--password">
                             <input type="password" name="password_confirmation" class="field__input" dir="ltr" required>
                             <button class="btn btn--sm" type="button" data-password-toggle aria-label="نمایش رمز عبور">
                                 <svg data-password-icon="show" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
@@ -568,8 +568,8 @@
             z-index: 1;
             width: 100%;
             max-width: 900px;
-            background: rgba(17, 17, 27, 0.95);
-            border: 1px solid rgba(255, 255, 255, 0.1);
+            background: var(--ds-panel);
+            border: 1px solid var(--ds-border);
             border-radius: 16px;
             overflow: hidden;
             display: flex;
@@ -581,11 +581,11 @@
             align-items: center;
             justify-content: space-between;
             padding: 12px 16px;
-            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-            background: rgba(0, 0, 0, 0.3);
+            border-bottom: 1px solid var(--ds-border);
+            background: var(--ds-panel-2);
         }
         .video-modal__title {
-            color: rgba(255, 255, 255, 0.9);
+            color: var(--ds-text);
             font-size: 14px;
             font-weight: 600;
             white-space: nowrap;
@@ -599,9 +599,9 @@
             gap: 8px;
         }
         .video-modal__btn {
-            background: rgba(255, 255, 255, 0.08);
-            border: 1px solid rgba(255, 255, 255, 0.1);
-            color: rgba(255, 255, 255, 0.7);
+            background: var(--ds-color-surface-subtle);
+            border: 1px solid var(--ds-border);
+            color: var(--ds-muted);
             cursor: pointer;
             padding: 6px;
             border-radius: 8px;
@@ -611,8 +611,8 @@
             transition: all 0.2s;
         }
         .video-modal__btn:hover {
-            background: rgba(255, 255, 255, 0.15);
-            color: white;
+            background: var(--ds-color-brand-soft);
+            color: var(--ds-brand);
         }
         .video-modal__body {
             padding: 0;

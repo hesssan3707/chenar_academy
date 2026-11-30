@@ -6,11 +6,12 @@ body {
 }
 
 ::selection {
-    background: rgba(45, 212, 191, 0.25);
+    background: color-mix(in srgb, var(--ds-color-brand) 24%, transparent);
+    color: var(--ds-text);
 }
 
 :focus-visible {
-    outline: 2px solid rgba(96, 165, 250, 0.8);
+    outline: 2px solid var(--ds-color-brand-focus);
     outline-offset: 2px;
 }
 
@@ -60,36 +61,9 @@ select {
     min-height: var(--ds-control-height);
     border-radius: var(--ds-radius-md);
     border: 1px solid var(--ds-border);
-    background: rgba(232, 238, 252, 0.04);
+    background: var(--ds-color-surface-2);
+    color: var(--ds-text);
     padding: 10px 12px;
-}
-
-html[data-theme='light'] input[type='text'],
-html[data-theme='sand'] input[type='text'],
-html[data-theme='light'] input[type='email'],
-html[data-theme='sand'] input[type='email'],
-html[data-theme='light'] input[type='password'],
-html[data-theme='sand'] input[type='password'],
-html[data-theme='light'] input[type='tel'],
-html[data-theme='sand'] input[type='tel'],
-html[data-theme='light'] input[type='number'],
-html[data-theme='sand'] input[type='number'],
-html[data-theme='light'] input[type='search'],
-html[data-theme='sand'] input[type='search'],
-html[data-theme='light'] input[type='url'],
-html[data-theme='sand'] input[type='url'],
-html[data-theme='light'] input[type='date'],
-html[data-theme='sand'] input[type='date'],
-html[data-theme='light'] input[type='datetime-local'],
-html[data-theme='sand'] input[type='datetime-local'],
-html[data-theme='light'] input[type='time'],
-html[data-theme='sand'] input[type='time'],
-html[data-theme='light'] textarea,
-html[data-theme='sand'] textarea,
-html[data-theme='light'] select,
-html[data-theme='sand'] select {
-    background: rgba(11, 18, 32, 0.03);
-    border-color: rgba(11, 18, 32, 0.12);
 }
 
 textarea {
@@ -101,14 +75,7 @@ textarea {
 
 input::placeholder,
 textarea::placeholder {
-    color: rgba(232, 238, 252, 0.55);
-}
-
-html[data-theme='light'] input::placeholder,
-html[data-theme='sand'] input::placeholder,
-html[data-theme='light'] textarea::placeholder,
-html[data-theme='sand'] textarea::placeholder {
-    color: rgba(11, 18, 32, 0.45);
+    color: var(--ds-muted);
 }
 
 input:disabled,

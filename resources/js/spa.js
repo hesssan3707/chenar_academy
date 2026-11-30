@@ -120,7 +120,7 @@ function buildSpaBgCss(url) {
         return '';
     }
     const safeUrl = url.replace(/"/g, '%22');
-    return `linear-gradient(180deg, rgba(8, 12, 22, 0.55), rgba(8, 12, 22, 0.82)), url("${safeUrl}")`;
+    return `linear-gradient(180deg, color-mix(in srgb, var(--ds-bg) 55%, transparent), color-mix(in srgb, var(--ds-bg) 82%, transparent)), url("${safeUrl}")`;
 }
 
 function getSpaBgUrlByGroup(bgEl, group) {

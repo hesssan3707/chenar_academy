@@ -12,6 +12,20 @@
 
     --ds-shadow-lg: 0 18px 70px rgba(0, 0, 0, 0.4);
 
+    --ds-color-brand-soft: color-mix(in srgb, var(--ds-color-brand) 12%, transparent);
+    --ds-color-brand-border: color-mix(in srgb, var(--ds-color-brand) 28%, transparent);
+    --ds-color-brand-focus: color-mix(in srgb, var(--ds-color-brand) 42%, transparent);
+    --ds-color-brand-hover: color-mix(in srgb, var(--ds-color-brand) 8%, var(--ds-color-surface-1));
+    --ds-color-brand-2-soft: color-mix(in srgb, var(--ds-color-brand-2) 12%, transparent);
+    --ds-color-brand-2-border: color-mix(in srgb, var(--ds-color-brand-2) 28%, transparent);
+    --ds-color-surface-subtle: color-mix(in srgb, var(--ds-color-text) 4%, transparent);
+    --ds-color-danger-soft: color-mix(in srgb, var(--ds-color-danger) 12%, transparent);
+    --ds-color-danger-border: color-mix(in srgb, var(--ds-color-danger) 40%, transparent);
+    --ds-color-success-soft: color-mix(in srgb, var(--ds-color-success) 12%, transparent);
+    --ds-color-success-border: color-mix(in srgb, var(--ds-color-success) 28%, transparent);
+    --ds-color-warning-soft: color-mix(in srgb, var(--ds-color-warning) 12%, transparent);
+    --ds-color-warning-border: color-mix(in srgb, var(--ds-color-warning) 28%, transparent);
+
     --ds-space-1: 4px;
     --ds-space-2: 8px;
     --ds-space-3: 12px;
@@ -35,6 +49,8 @@ html[data-theme='default'] {
     --ds-color-border: rgba(232, 238, 252, 0.12);
     --ds-color-brand: #2dd4bf;
     --ds-color-brand-2: #60a5fa;
+    --ds-color-on-brand: #042f2e;
+    --ds-color-on-brand-2: #102a43;
     --ds-color-danger: #fb7185;
     --ds-color-warning: #fbbf24;
     --ds-color-success: #34d399;
@@ -107,6 +123,8 @@ html[data-theme='light'] {
     --ds-color-border: rgba(11, 18, 32, 0.12);
     --ds-color-brand: #0ea5e9;
     --ds-color-brand-2: #22c55e;
+    --ds-color-on-brand: #082f49;
+    --ds-color-on-brand-2: #052e16;
     --ds-color-danger: #e11d48;
     --ds-color-warning: #f59e0b;
     --ds-color-success: #16a34a;
@@ -179,6 +197,8 @@ html[data-theme='midnight'] {
     --ds-color-border: rgba(236, 241, 255, 0.12);
     --ds-color-brand: #a78bfa;
     --ds-color-brand-2: #22d3ee;
+    --ds-color-on-brand: #241a48;
+    --ds-color-on-brand-2: #083344;
     --ds-color-danger: #fb7185;
     --ds-color-warning: #fbbf24;
     --ds-color-success: #34d399;
@@ -251,6 +271,8 @@ html[data-theme='sand'] {
     --ds-color-border: rgba(31, 41, 55, 0.12);
     --ds-color-brand: #f97316;
     --ds-color-brand-2: #0ea5e9;
+    --ds-color-on-brand: #431407;
+    --ds-color-on-brand-2: #082f49;
     --ds-color-danger: #e11d48;
     --ds-color-warning: #f59e0b;
     --ds-color-success: #16a34a;
@@ -323,6 +345,8 @@ html[data-theme='graphite'] {
     --ds-color-border: rgba(238, 242, 255, 0.12);
     --ds-color-brand: #22c55e;
     --ds-color-brand-2: #38bdf8;
+    --ds-color-on-brand: #052e16;
+    --ds-color-on-brand-2: #082f49;
     --ds-color-danger: #fb7185;
     --ds-color-warning: #fbbf24;
     --ds-color-success: #34d399;
@@ -395,6 +419,8 @@ html[data-theme='wood'] {
     --ds-color-border: rgba(255, 247, 237, 0.12);
     --ds-color-brand: #f59e0b;
     --ds-color-brand-2: #22c55e;
+    --ds-color-on-brand: #451a03;
+    --ds-color-on-brand-2: #052e16;
     --ds-color-danger: #fb7185;
     --ds-color-warning: #fbbf24;
     --ds-color-success: #34d399;
@@ -469,6 +495,8 @@ html[data-theme='admin'] {
     --ds-color-border: rgba(15, 23, 42, 0.12);
     --ds-color-brand: #7c3aed;
     --ds-color-brand-2: #0ea5e9;
+    --ds-color-on-brand: #ffffff;
+    --ds-color-on-brand-2: #082f49;
     --ds-color-danger: #e11d48;
     --ds-color-warning: #f59e0b;
     --ds-color-success: #16a34a;

@@ -13,9 +13,9 @@
                         <h1 class="page-title">{{ $ticket->subject }}</h1>
                         <p class="page-subtitle">
                             @if ($ticket->status === 'closed')
-                                <span style="color: #ef4444;">بسته</span>
+                                <span class="badge badge--danger">بسته</span>
                             @else
-                                <span style="color: #22c55e;">باز</span>
+                                <span class="badge badge--success">باز</span>
                             @endif
                             <span class="footer__sep">|</span>
                             @php($categoryTitle = ($ticket->meta ?? [])['category_title'] ?? null)
@@ -60,7 +60,7 @@
                                 @endif
                             </div>
                         @empty
-                            <div style="text-align: center; padding: 40px 0; color: rgba(255,255,255,0.4);">هنوز پیامی ارسال نشده است.</div>
+                            <div style="text-align: center; padding: 40px 0; color: var(--ds-muted);">هنوز پیامی ارسال نشده است.</div>
                         @endforelse
                     </div>
                 </div>
@@ -114,7 +114,7 @@
                         </form>
                     </div>
                 @else
-                    <div style="margin-top: 12px; text-align: center; padding: 12px; border-radius: 12px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); color: rgba(255,255,255,0.5);">
+                    <div style="margin-top: 12px; text-align: center; padding: 12px; border-radius: 12px; background: var(--ds-panel-2); border: 1px solid var(--ds-border); color: var(--ds-muted);">
                         این تیکت بسته شده است.
                     </div>
                 @endif
@@ -126,8 +126,8 @@
         .ticket-chat {
             height: 420px;
             overflow-y: auto;
-            background: rgba(0, 0, 0, 0.2);
-            border: 1px solid rgba(255, 255, 255, 0.08);
+            background: var(--ds-panel-2);
+            border: 1px solid var(--ds-border);
             border-radius: 16px;
             padding: 16px;
             margin-top: 16px;
@@ -148,14 +148,14 @@
         }
         .ticket-bubble--user {
             align-self: flex-start;
-            background: rgba(59, 130, 246, 0.15);
-            border: 1px solid rgba(59, 130, 246, 0.25);
+            background: var(--ds-color-brand-soft);
+            border: 1px solid var(--ds-color-brand-border);
             border-bottom-left-radius: 4px;
         }
         .ticket-bubble--admin {
             align-self: flex-end;
-            background: rgba(16, 185, 129, 0.12);
-            border: 1px solid rgba(16, 185, 129, 0.2);
+            background: var(--ds-color-brand-2-soft);
+            border: 1px solid var(--ds-color-brand-2-border);
             border-bottom-right-radius: 4px;
         }
         .ticket-bubble__sender {
@@ -165,15 +165,15 @@
             opacity: 0.7;
         }
         .ticket-bubble--user .ticket-bubble__sender {
-            color: #60a5fa;
+            color: var(--ds-brand);
         }
         .ticket-bubble--admin .ticket-bubble__sender {
-            color: #34d399;
+            color: var(--ds-brand-2);
         }
         .ticket-bubble__body {
             font-size: 14px;
             line-height: 1.6;
-            color: rgba(255, 255, 255, 0.9);
+            color: var(--ds-text);
         }
         .ticket-bubble__attachment {
             display: inline-flex;
@@ -181,7 +181,7 @@
             gap: 4px;
             margin-top: 6px;
             font-size: 12px;
-            color: #60a5fa;
+            color: var(--ds-brand);
             text-decoration: none;
             opacity: 0.8;
         }

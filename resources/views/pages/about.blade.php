@@ -94,13 +94,13 @@
                     </div>
                 </div>
 
-                <div class="panel" style="display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; border-color: rgba(45, 212, 191, 0.22); background: rgba(45, 212, 191, 0.08);">
+                <div class="panel" style="display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; border-color: var(--ds-color-brand-border); background: var(--ds-color-brand-soft);">
                     <div style="display: flex; align-items: center; gap: 14px;">
-                        <div class="spa-icon-tile spa-icon-tile--round" style="background: var(--ds-brand); border-color: transparent; color: white;">
+                        <div class="spa-icon-tile spa-icon-tile--round" style="background: var(--ds-brand); border-color: transparent; color: var(--ds-color-on-brand);">
                             <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
                         </div>
                         <div>
-                            <div style="font-size: 12px; color: rgba(232, 238, 252, 0.86); font-weight: 900; margin-bottom: 2px;">شروع یادگیری</div>
+                            <div style="font-size: 12px; color: var(--ds-text); font-weight: 900; margin-bottom: 2px;">شروع یادگیری</div>
                             <div style="font-size: 14px; font-weight: 900;">به جمع متخصصین چنار آکادمی بپیوندید</div>
                         </div>
                     </div>
