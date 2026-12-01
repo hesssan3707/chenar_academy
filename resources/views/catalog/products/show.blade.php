@@ -30,6 +30,7 @@
 
     <div class="detail-shell">
         <div class="detail-header">
+            <h1 class="h3 detail-title">{{ $product->title }}</h1>
             <a class="btn btn--ghost btn--sm text-white/70 hover:text-white" href="{{ $backUrl }}" data-spa-history-back data-spa-history-back-force>← بازگشت</a>
             <div class="text-muted text-sm">{{ $productTypeLabel }}</div>
         </div>

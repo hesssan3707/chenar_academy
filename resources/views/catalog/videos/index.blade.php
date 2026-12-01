@@ -3,7 +3,7 @@
 @section('title', 'ویدیوهای آموزشی')
 
 @section('content')
-    <div class="w-full h-full flex flex-col justify-center max-w-7xl mx-auto">
+    <div class="w-full h-full flex flex-col justify-center max-w-7xl mx-auto {{ $activeCategory ? '' : 'catalog-category-page' }}">
         @if ($activeCategory)
             <div style="position: relative; margin-bottom: 24px;">
                 <a class="btn btn--ghost btn--sm" style="position: absolute; top: 0; right: 0;" href="{{ route('videos.index') }}">
@@ -23,7 +23,7 @@
             </div>
         @endif
 
-        <div class="flex-1 overflow-y-auto custom-scrollbar pr-2 h-full">
+        <div class="flex-1 overflow-y-auto custom-scrollbar pr-2 h-full {{ $activeCategory ? '' : 'catalog-category-scroll' }}">
             @if (! $activeCategory)
                 {{-- Category List View --}}
                 @if ($categories->isEmpty())
@@ -37,16 +37,19 @@
                             @php($coverPath = (string) ($category->coverMedia?->path ?? ''))
                             @php($coverPath = $coverPath !== '' ? str_replace('\\', '/', $coverPath) : '')
                             @php($coverUrl = (($category->coverMedia?->disk ?? null) === 'public' && ($category->coverMedia?->id ?? null)) ? route('media.stream', $category->coverMedia->id) : $placeholderThumb)
-                            <a href="{{ route('videos.index', ['category' => $category->slug]) }}" 
-                                class="card-category" style="background-image: url('{{ $coverUrl }}'); background-size: cover; background-position: center;">
-                                 <div class="card-category__overlay">
-                                     <h3 class="card-category__title">{{ $category->title }}</h3>
-                                </div>
-                                <div class="info text-xs">
-                                    <span>{{ $category->products_count ?? 0 }} ویدیو</span>
-                                    <span>کلیک کنید</span>
-                                </div>
-                            </a>
+                            <div class="category-card-item">
+                                <a href="{{ route('videos.index', ['category' => $category->slug]) }}"
+                                    class="card-category" style="background-image: url('{{ $coverUrl }}'); background-size: cover; background-position: center;">
+                                     <div class="card-category__overlay">
+                                         <h3 class="card-category__title">{{ $category->title }}</h3>
+                                    </div>
+                                    <div class="info text-xs">
+                                        <span>{{ $category->products_count ?? 0 }} ویدیو</span>
+                                        <span>کلیک کنید</span>
+                                    </div>
+                                </a>
+                                <div class="category-card__caption">{{ $category->title }}</div>
+                            </div>
                         @endforeach
                     </div>
                 @endif
@@ -115,9 +118,9 @@
                                                                         <span class="card-price-amount text-brand font-bold">{{ $video->isFree() ? 'رایگان' : number_format($finalPrice).' '.$currencyUnit }}</span>
                                                                     </div>
                                                                 @endif
-                                                                <form method="post" action="{{ $video->isFree() ? route('checkout.free', $video->id) : route('cart.items.store') }}" class="cart-inline-form">
+                                                                <form method="post" action="{{ route('cart.items.store') }}" class="cart-inline-form" data-product-id="{{ (int) $video->getKey() }}">
                                                                     @csrf
-                                                                    <input type="hidden" name="product_id" value="{{ $video->id }}">
+                                                                    <input type="hidden" name="product_id" value="{{ (int) $video->getKey() }}">
                                                                     <button class="cart-inline-icon" type="submit" aria-label="افزودن به سبد خرید">
                                                                         <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                                                                             <circle cx="9" cy="21" r="1"></circle>

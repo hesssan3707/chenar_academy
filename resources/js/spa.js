@@ -295,6 +295,19 @@ function getMainNavDirection(targetLink) {
 }
 
 function initSPA() {
+    if (document.documentElement.dataset.cartSubmitBound !== '1') {
+        document.documentElement.dataset.cartSubmitBound = '1';
+        document.addEventListener('submit', (event) => {
+            const form = event.target;
+            if (form instanceof HTMLFormElement && form.matches('form[action*="/cart/items"]')) {
+                void handleCartSubmit(event, form);
+            }
+            if (form instanceof HTMLFormElement && form.matches('[data-guest-checkout-form]')) {
+                void handleGuestCheckoutStart(event, form);
+            }
+        });
+    }
+
     // Intercept clicks on links
     document.addEventListener('click', (e) => {
         const link = e.target.closest('a');
@@ -614,13 +627,6 @@ function setupCurrentPage() {
     initPanelSidebarUi();
     updateSpaBackground();
 
-    // Intercept Add to Cart forms
-    document.querySelectorAll('form[action*="/cart/items"]').forEach(form => {
-        if (form.dataset.ajaxIntercepted) return;
-        form.dataset.ajaxIntercepted = "true";
-        form.addEventListener('submit', handleCartSubmit);
-    });
-
     // Intercept Contact Form
     const contactForm = document.querySelector('form[action*="/contact"]');
     if (contactForm && !contactForm.dataset.ajaxIntercepted) {
@@ -629,16 +635,31 @@ function setupCurrentPage() {
     }
 }
 
-async function handleCartSubmit(e) {
+async function handleCartSubmit(e, form) {
     e.preventDefault();
-    const form = e.currentTarget;
+    form = form || e.currentTarget;
     const url = form.action;
     const formData = new FormData(form);
-    const token = document.querySelector('meta[name="csrf-token"]').content;
+    const productId = String(formData.get('product_id') || '').trim();
+    const fallbackProductId = String(form.dataset.productId || '').trim();
+    if (!/^\d+$/.test(productId) && /^\d+$/.test(fallbackProductId)) {
+        formData.set('product_id', fallbackProductId);
+    }
+    const token = document.querySelector('meta[name="csrf-token"]')?.content || '';
+    const submitButton = form.querySelector('button[type="submit"]');
+    const originalContent = submitButton?.innerHTML || '';
+    const originalAriaLabel = submitButton?.getAttribute('aria-label');
+    const wasDisabled = submitButton?.disabled || false;
 
-    let response;
+    if (submitButton) {
+        submitButton.disabled = true;
+        submitButton.setAttribute('aria-busy', 'true');
+        submitButton.setAttribute('aria-label', '\u062f\u0631 \u062d\u0627\u0644 \u0627\u0641\u0632\u0648\u062f\u0646 \u0628\u0647 \u0633\u0628\u062f \u062e\u0631\u06cc\u062f');
+        submitButton.innerHTML = '<span class="cart-add-spinner" aria-hidden="true"></span>';
+    }
+
     try {
-        response = await fetch(url, {
+        const response = await fetch(url, {
             method: 'POST',
             headers: {
                 'X-CSRF-TOKEN': token,
@@ -648,16 +669,120 @@ async function handleCartSubmit(e) {
             body: formData
         });
 
-        const data = await response.json();
-        if (data.success) {
-            refreshCart();
+        const data = await response.json().catch(() => ({}));
+        if (response.ok && data.success) {
+            await refreshCart();
             openModal('cart-modal');
             if (window.showToast) window.showToast({ type: 'success', title: 'افزوده شد', message: data.message });
-        } else if (data.message) {
-            if (window.showToast) window.showToast({ type: 'warning', title: 'هشدار', message: data.message });
+        } else {
+            const message = data.message || 'افزودن محصول به سبد خرید انجام نشد. لطفاً دوباره تلاش کنید.';
+            if (window.showToast) window.showToast({ type: 'danger', title: 'خطا', message });
         }
     } catch (error) {
         console.error('Add to Cart Error:', error);
+        if (window.showToast) {
+            window.showToast({ type: 'danger', title: 'خطا', message: 'ارتباط با سرور برقرار نشد. لطفاً دوباره تلاش کنید.' });
+        }
+    } finally {
+        if (submitButton) {
+            submitButton.disabled = wasDisabled;
+            submitButton.removeAttribute('aria-busy');
+            if (originalAriaLabel === null) {
+                submitButton.removeAttribute('aria-label');
+            } else {
+                submitButton.setAttribute('aria-label', originalAriaLabel);
+            }
+            submitButton.innerHTML = originalContent;
+        }
+    }
+}
+
+async function handleGuestCheckoutStart(e, form) {
+    e.preventDefault();
+
+    const submitButton = form.querySelector('button[type="submit"]');
+    const errorNode = form.querySelector('[data-guest-checkout-error]');
+    const originalText = submitButton?.textContent || '';
+    if (errorNode) {
+        errorNode.hidden = true;
+        errorNode.textContent = '';
+    }
+
+    if (submitButton) {
+        submitButton.disabled = true;
+        submitButton.textContent = 'در حال بررسی...';
+    }
+
+    try {
+        const response = await fetch(form.action, {
+            method: 'POST',
+            headers: {
+                'Accept': 'application/json',
+                'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]')?.content || '',
+                'X-Requested-With': 'XMLHttpRequest',
+            },
+            body: new FormData(form),
+        });
+        const data = await response.json().catch(() => ({}));
+
+        if (!response.ok || !data.ok) {
+            const firstError = Object.values(data.errors || {}).flat()[0];
+            const message = firstError || data.message || 'بررسی شماره موبایل انجام نشد. دوباره تلاش کنید.';
+            if (errorNode) {
+                errorNode.textContent = message;
+                errorNode.hidden = false;
+            } else if (window.showToast) {
+                window.showToast({ type: 'danger', title: 'خطا', message });
+            }
+            return;
+        }
+
+        if (data.stage === 'authenticated') {
+            window.location.href = data.redirect_to;
+            return;
+        }
+
+        const phone = String(new FormData(form).get('phone') || '').trim();
+        document.querySelectorAll('[data-guest-checkout-phone]').forEach((input) => {
+            input.value = phone;
+            input.readOnly = true;
+        });
+
+        const loginAction = document.querySelector('[data-login-action]');
+        const passwordSection = document.querySelector('[data-login-section="password"]');
+        const otpSection = document.querySelector('[data-login-section="otp"]');
+        if (loginAction) loginAction.value = 'login_password';
+        if (passwordSection) passwordSection.hidden = false;
+        if (otpSection) otpSection.hidden = true;
+        const loginForm = document.querySelector('#auth-view-login form');
+        if (loginForm) {
+            loginForm.querySelector('input[name="password"]').value = '';
+            loginForm.querySelector('input[name="otp_code"]').value = '';
+            const modeToggle = loginForm.querySelector('[data-login-mode-toggle]');
+            if (modeToggle) modeToggle.textContent = 'ورود با کد';
+        }
+
+        if (window.closeModal) window.closeModal('guest-checkout-modal');
+        if (window.switchAuthView) window.switchAuthView(data.stage === 'register' ? 'register' : 'login');
+        if (window.openModal) window.openModal('auth-modal');
+
+        const nextInput = data.stage === 'register'
+            ? document.querySelector('#auth-view-register input[name="name"]')
+            : document.querySelector('#auth-view-login input[name="password"]');
+        nextInput?.focus();
+    } catch (error) {
+        const message = 'ارتباط با سرور برقرار نشد. لطفاً دوباره تلاش کنید.';
+        if (errorNode) {
+            errorNode.textContent = message;
+            errorNode.hidden = false;
+        } else if (window.showToast) {
+            window.showToast({ type: 'danger', title: 'خطا', message });
+        }
+    } finally {
+        if (submitButton) {
+            submitButton.disabled = false;
+            submitButton.textContent = originalText;
+        }
     }
 }
 
@@ -880,6 +1005,16 @@ window.openModal = function(modalId) {
 window.closeModal = function(modalId) {
     const modal = document.getElementById(modalId);
     if (modal) modal.classList.remove('active');
+
+    if (modalId === 'auth-modal') {
+        document.querySelectorAll('[data-guest-checkout-phone]').forEach((input) => {
+            input.readOnly = false;
+            input.value = '';
+        });
+        document.querySelectorAll('#auth-modal input[type="password"], #auth-modal input[name="otp_code"]').forEach((input) => {
+            input.value = '';
+        });
+    }
 };
 
 // Auth Modal Logic

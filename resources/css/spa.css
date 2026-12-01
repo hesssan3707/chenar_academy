@@ -264,6 +264,10 @@ body.spa-body {
     margin-bottom: 18px;
 }
 
+.detail-title {
+    display: none;
+}
+
 .detail-tabs {
     display: none;
     gap: 8px;
@@ -708,6 +712,98 @@ body.spa-body {
     transition: opacity 180ms ease;
 }
 
+.products-all-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.products-all-type-select {
+    display: none;
+}
+
+.products-all-search-control {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: min(520px, 60vw);
+    min-width: 0;
+}
+
+.products-all-search-control input {
+    flex: 1;
+    min-width: 0;
+}
+
+.products-all-search-submit svg {
+    display: none;
+}
+
+@media (max-width: 768px) {
+    .products-all-toolbar {
+        gap: 8px;
+    }
+
+    .products-all-type-buttons {
+        display: none;
+    }
+
+    .products-all-type-select {
+        display: block;
+        flex: 0 0 104px;
+    }
+
+    .products-all-type-select select {
+        min-height: 44px;
+        padding: 8px 10px;
+        font-size: 0.84rem;
+    }
+
+    .products-all-search-control {
+        flex: 1 1 0;
+        width: auto;
+        gap: 0;
+        overflow: hidden;
+        border: 1px solid var(--ds-border);
+        border-radius: var(--ds-radius-md);
+        background: var(--ds-color-surface-2);
+    }
+
+    .products-all-search-control:focus-within {
+        outline: 2px solid var(--ds-brand);
+        outline-offset: 2px;
+    }
+
+    .products-all-search-control input {
+        min-height: 44px;
+        padding: 8px 10px;
+        border: 0;
+        border-radius: 0;
+        background: transparent;
+        box-shadow: none;
+    }
+
+    .products-all-search-submit {
+        display: grid;
+        flex: 0 0 44px;
+        width: 44px;
+        height: 44px;
+        place-items: center;
+        padding: 0;
+        border: 0;
+        border-radius: 0;
+    }
+
+    .products-all-search-submit svg {
+        display: block;
+    }
+
+    .products-all-search-submit span {
+        display: none;
+    }
+}
+
 .products-type-filter-bar {
     position: sticky;
     top: 8px;
@@ -824,6 +920,23 @@ body.spa-body {
     transition: transform 0.25s ease;
 }
 
+.category-card-item {
+    min-width: 0;
+}
+
+.category-card__caption {
+    display: -webkit-box;
+    margin-top: 6px;
+    overflow: hidden;
+    color: var(--ds-text);
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 1.4;
+    text-align: center;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+}
+
 .categories-grid .card-category:hover {
     width: 100%;
 }
@@ -929,6 +1042,28 @@ body.spa-body {
     outline: 2px solid var(--ds-color-brand-focus);
     outline-offset: 2px;
     border-radius: 8px;
+}
+
+.cart-add-spinner {
+    display: inline-block;
+    width: 16px;
+    height: 16px;
+    border: 2px solid currentColor;
+    border-right-color: transparent;
+    border-radius: 50%;
+    vertical-align: middle;
+    animation: cartAddSpin 0.75s linear infinite;
+}
+
+.cart-inline-icon .cart-add-spinner {
+    width: 15px;
+    height: 15px;
+}
+
+@keyframes cartAddSpin {
+    to {
+        transform: rotate(360deg);
+    }
 }
 
 .card-price-row {
@@ -1943,23 +2078,22 @@ body.spa-body {
     font-weight: 800 !important;
 }
 
-/* Responsive vertical scrolling page override for mobile devices */
+/* Keep the SPA shell fixed while its visible page becomes the mobile scroller. */
 @media (max-width: 768px) {
-    /*
-        Goal: background + layout stay visually fixed; only the page content scrolls vertically.
-        We achieve this by keeping spa-layout / wrapper / spa-page from participating in document scrolling,
-        and enabling vertical scrolling only on the dedicated content container (.spa-page-scroll).
-    */
     body.spa-body {
         overflow-y: hidden !important;
         height: 100vh !important;
+        height: 100dvh !important;
         min-height: 100vh !important;
+        min-height: 100dvh !important;
     }
 
     .spa-layout {
         overflow: hidden !important;
         height: 100vh !important;
+        height: 100dvh !important;
         min-height: 100vh !important;
+        min-height: 100dvh !important;
     }
 
     .spa-content-wrapper {
@@ -1969,33 +2103,131 @@ body.spa-body {
     }
 
     .spa-page {
-        overflow-y: hidden !important;
+        overflow-y: auto !important;
         overflow-x: hidden !important;
         position: absolute !important;
         height: 100% !important;
         min-height: 0 !important;
-        padding-bottom: 0 !important;
-    }
-
-    .spa-page-scroll {
-        overflow-y: auto !important;
+        padding-bottom: calc(150px + env(safe-area-inset-bottom, 0px)) !important;
+        overscroll-behavior-y: contain;
         -webkit-overflow-scrolling: touch;
-        flex: 1;
-        min-height: 0;
-        padding-right: 8px;
-        padding-bottom: 120px; /* keep room for island nav/back-to-top area */
-        scrollbar-width: none; /* Firefox */
-        -ms-overflow-style: none; /* IE 10+ */
+        scrollbar-width: none;
+        -ms-overflow-style: none;
     }
 
-    .spa-page-scroll::-webkit-scrollbar {
+    .spa-page::-webkit-scrollbar {
         width: 0;
         height: 0;
         display: none;
     }
 
+    /* Some storefront views contain an extra .spa-page. Keep it in normal flow. */
+    .spa-content-wrapper > .spa-page > .spa-page {
+        position: relative !important;
+        width: 100% !important;
+        height: auto !important;
+        min-height: 100% !important;
+        padding: 0 !important;
+        display: block !important;
+        overflow: visible !important;
+    }
 
-    /* Keep home section behavior, but do not re-enable full-page scrolling */
+    .spa-content-wrapper > .spa-page:has(.catalog-category-page),
+    .spa-content-wrapper > .spa-page:has(> .container.spa-page-shell),
+    .spa-content-wrapper > .spa-page:has(> .cart-shell),
+    .spa-content-wrapper > .spa-page:has(> .checkout-shell),
+    .spa-content-wrapper > .spa-page:has(> .c2c-shell),
+    .spa-content-wrapper > .spa-page:has(> .detail-shell) {
+        overflow: hidden !important;
+        padding-bottom: 15px !important;
+    }
+
+    .catalog-category-page {
+        height: 100% !important;
+        min-height: 0 !important;
+        justify-content: flex-start !important;
+        padding-bottom: calc(90px + env(safe-area-inset-bottom, 0px)) !important;
+    }
+
+    .catalog-category-scroll {
+        height: auto !important;
+        flex: 1 1 0% !important;
+        min-height: 0 !important;
+        overflow: hidden !important;
+        padding: 0 !important;
+    }
+
+    .catalog-category-scroll .categories-grid {
+        height: 100%;
+        min-height: 0;
+        grid-template-columns: none;
+        grid-template-rows: repeat(4, minmax(0, 1fr));
+        grid-auto-flow: column;
+        grid-auto-columns: minmax(106px, calc(39.5% - 4px));
+        gap: 8px;
+        overflow-x: auto;
+        overflow-y: hidden;
+        padding: 0 0 8px;
+        align-content: stretch;
+        overscroll-behavior-x: contain;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
+        -ms-overflow-style: none;
+    }
+
+    .catalog-category-scroll .categories-grid > .category-card-item {
+        min-height: 0;
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+    }
+
+    .catalog-category-scroll .categories-grid::-webkit-scrollbar {
+        width: 0;
+        height: 4px;
+        display: none;
+    }
+
+    .catalog-category-scroll .categories-grid .card-category {
+        height: auto;
+        min-height: 66px;
+        max-height: 96px;
+        flex: 1 1 72px;
+    }
+
+    .catalog-category-scroll .categories-grid .card-category:hover {
+        width: 100%;
+    }
+
+    .catalog-category-scroll .card-category__overlay {
+        padding: 8px;
+    }
+
+    .catalog-category-scroll .card-category__title {
+        font-size: 0.72rem;
+        line-height: 1.25;
+        overflow-wrap: anywhere;
+    }
+
+    .catalog-category-scroll .card-category .info {
+        right: 5px;
+        bottom: 5px;
+        width: calc(100% - 10px);
+        min-width: 0;
+        gap: 4px;
+        padding: 4px 6px;
+        font-size: 0.58rem;
+        box-sizing: border-box;
+    }
+
+    .catalog-category-scroll .category-card__caption {
+        margin-top: 4px;
+        font-size: 0.64rem;
+        line-height: 1.25;
+    }
+
+
+    /* Keep the existing home section layout. */
     .home-page {
         height: 100% !important;
         min-height: 0 !important;
@@ -2024,28 +2256,165 @@ body.spa-body {
         height: 100% !important;
         min-height: 0 !important;
         overflow: hidden !important;
+        flex: 1 1 auto;
     }
 
-    .checkout-grid,
+    .checkout-grid {
+        display: flex !important;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 12px;
+        overflow-x: hidden !important;
+        overflow-y: auto !important;
+        height: 0 !important;
+        min-height: 0 !important;
+        flex: 1 1 0% !important;
+        padding: 0 0 150px !important;
+        -webkit-overflow-scrolling: touch;
+        overscroll-behavior-y: contain;
+        scrollbar-width: none;
+        -ms-overflow-style: none;
+    }
+
     .cart-grid,
     .c2c-grid {
-        overflow: visible !important;
-        height: auto !important;
+        overflow-x: hidden !important;
+        overflow-y: auto !important;
+        height: 0 !important;
+        min-height: 0 !important;
+        flex: 1 1 0% !important;
+        align-content: start;
+        grid-auto-rows: max-content;
+        padding: 0 0 150px !important;
+        -webkit-overflow-scrolling: touch;
+        overscroll-behavior-y: contain;
+        scrollbar-width: none;
+        -ms-overflow-style: none;
     }
 
-    .spa-page-shell {
-        height: 100% !important;
-        overflow: hidden !important;
-    }
-
-    /* Ensure all mobile pages that use spa-page-scroll actually hide the scrollbar */
-    .spa-page-scroll {
-        scrollbar-width: none; /* Firefox */
-    }
-
-    .spa-page-scroll::-webkit-scrollbar {
+    .checkout-grid::-webkit-scrollbar,
+    .cart-grid::-webkit-scrollbar,
+    .c2c-grid::-webkit-scrollbar {
         width: 0;
         height: 0;
+        display: none;
+    }
+
+    .checkout-grid > .checkout-panel {
+        width: 100%;
+        flex: 0 0 auto;
+        box-sizing: border-box;
+    }
+
+    .checkout-panel--items,
+    .cart-panel--items {
+        min-height: auto !important;
+        overflow: visible !important;
+    }
+
+    .checkout-items,
+    .cart-items {
+        flex: 0 0 auto;
+        overflow: visible !important;
+        padding-right: 0;
+    }
+
+    .detail-shell {
+        height: 100% !important;
+        min-height: 0 !important;
+        overflow: hidden !important;
+        flex: 1 1 auto;
+    }
+
+    .detail-header,
+    .detail-tabs {
+        flex: 0 0 auto;
+    }
+
+    .detail-header {
+        flex-wrap: wrap;
+        align-items: center;
+    }
+
+    .detail-title {
+        display: block;
+        order: 3;
+        flex: 0 0 100%;
+        margin: 0;
+        font-size: 1.05rem;
+        line-height: 1.45;
+    }
+
+    .detail-scroll > h1:first-child {
+        display: none;
+    }
+
+    .detail-grid {
+        height: 0 !important;
+        min-height: 0 !important;
+        overflow-x: hidden !important;
+        overflow-y: auto !important;
+        flex: 1 1 0% !important;
+        padding: 0 0 150px !important;
+        -webkit-overflow-scrolling: touch;
+        overscroll-behavior-y: contain;
+        scrollbar-width: none;
+        -ms-overflow-style: none;
+    }
+
+    .detail-grid.course-detail-grid {
+        height: 0 !important;
+        min-height: 0 !important;
+        flex: 1 1 0% !important;
+        overflow-x: hidden !important;
+        overflow-y: auto !important;
+        padding-bottom: 150px !important;
+    }
+
+    .detail-grid::-webkit-scrollbar {
+        width: 0;
+        height: 0;
+        display: none;
+    }
+
+    .detail-col {
+        min-height: auto !important;
+        overflow: visible !important;
+    }
+
+    .detail-card {
+        min-height: auto !important;
+        flex: 0 0 auto;
+    }
+
+    .detail-scroll {
+        min-height: auto !important;
+        overflow: visible !important;
+    }
+
+    .spa-content-wrapper > .spa-page > .container.spa-page-shell {
+        height: 100% !important;
+        min-height: 0 !important;
+        overflow: hidden !important;
+        flex: 1 1 auto;
+    }
+
+    .spa-content-wrapper > .spa-page > .container.spa-page-shell .spa-page-scroll {
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow-x: hidden;
+        overflow-y: auto !important;
+        padding: 0 8px 150px 0;
+        -webkit-overflow-scrolling: touch;
+        overscroll-behavior-y: contain;
+        scrollbar-width: none;
+        -ms-overflow-style: none;
+    }
+
+    .spa-content-wrapper > .spa-page > .container.spa-page-shell .spa-page-scroll::-webkit-scrollbar {
+        width: 0;
+        height: 0;
+        display: none;
     }
 }
 /* Keep video and PDF controls compact enough to remain visible beside the content. */

@@ -51,7 +51,7 @@
                                                 <span class="card-price-amount text-brand font-bold">{{ $course->isFree() ? 'رایگان' : number_format($finalPrice).' '.$currencyUnit }}</span>
                                             </div>
                                         @endif
-                                        <form method="post" action="{{ $course->isFree() ? route('checkout.free', $course->id) : route('cart.items.store') }}" class="cart-inline-form">
+                                        <form method="post" action="{{ route('cart.items.store') }}" class="cart-inline-form">
                                             @csrf
                                             <input type="hidden" name="product_id" value="{{ $course->id }}">
                                             <button class="cart-inline-icon" type="submit" aria-label="افزودن به سبد خرید">

@@ -89,7 +89,7 @@
                             @auth
                                 <a class="btn btn--primary w-full" href="{{ route('checkout.index') }}">تسویه حساب و پرداخت</a>
                             @else
-                                <a class="btn btn--primary w-full" href="#" onclick="openModal('auth-modal'); return false;">ورود / ثبت نام</a>
+                                <a class="btn btn--primary w-full" href="#" onclick="openModal('guest-checkout-modal'); return false;">تسویه حساب</a>
                             @endauth
                         </div>
                     </div>

@@ -279,6 +279,9 @@ Route::get('/fake-gateway', [FakePaymentGatewayController::class, 'show'])->name
 Route::post('/fake-gateway', [FakePaymentGatewayController::class, 'process'])->name('fake-gateway.process');
 
 Route::post('/checkout/free/{product}', [CheckoutController::class, 'claimFree'])->name('checkout.free');
+Route::post('/checkout/guest/identify', [CheckoutController::class, 'identifyGuest'])
+    ->middleware('throttle:10,1')
+    ->name('checkout.guest.identify');
 
 Route::prefix('checkout')->name('checkout.')->middleware('auth')->group(function () {
     Route::get('/', [CheckoutController::class, 'index'])->name('index');

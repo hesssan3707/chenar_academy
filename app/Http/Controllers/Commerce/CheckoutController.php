@@ -14,6 +14,7 @@ use App\Models\Payment;
 use App\Models\Product;
 use App\Models\ProductAccess;
 use App\Models\Setting;
+use App\Services\Commerce\GuestCheckoutCartHandoff;
 use App\Services\Payment\PaymentGatewayInterface;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -25,6 +26,26 @@ use Illuminate\View\View;
 
 class CheckoutController extends Controller
 {
+    public function identifyGuest(Request $request, GuestCheckoutCartHandoff $cartHandoff): JsonResponse
+    {
+        if ($request->user()) {
+            return response()->json([
+                'ok' => true,
+                'stage' => 'authenticated',
+                'redirect_to' => route('checkout.index'),
+            ]);
+        }
+
+        $validated = $request->validate([
+            'phone' => ['required', 'string', 'max:20'],
+        ]);
+
+        return response()->json([
+            'ok' => true,
+            'stage' => $cartHandoff->begin($request, trim($validated['phone'])),
+        ]);
+    }
+
     public function index(Request $request): View
     {
         $cart = $this->findActiveUserCart($request);

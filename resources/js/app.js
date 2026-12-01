@@ -1314,6 +1314,7 @@ function initProductsAllUi() {
     }
 
     const typeInput = form.querySelector('input[name="type"]');
+    const typeSelect = form.querySelector('[data-products-all-type-select]');
     const qInput = form.querySelector('input[name="q"]');
     let activeSwap = 0;
 
@@ -1339,6 +1340,10 @@ function initProductsAllUi() {
     };
 
     const setTypeUi = (type) => {
+        if (typeSelect instanceof HTMLSelectElement) {
+            typeSelect.value = String(type);
+        }
+
         shell.querySelectorAll('[data-products-all-type]').forEach((btn) => {
             if (!(btn instanceof HTMLButtonElement)) {
                 return;
@@ -1433,6 +1438,17 @@ function initProductsAllUi() {
         const url = buildUrlFromForm();
         await swapResults(url, { pushState: true });
     });
+
+    if (typeSelect instanceof HTMLSelectElement) {
+        typeSelect.addEventListener('change', async () => {
+            if (typeInput instanceof HTMLInputElement) {
+                typeInput.value = typeSelect.value;
+            }
+            setTypeUi(typeSelect.value);
+            const url = buildUrlFromForm();
+            await swapResults(url, { pushState: true });
+        });
+    }
 
     window.addEventListener('popstate', async () => {
         const url = new URL(window.location.href);
@@ -3161,7 +3177,7 @@ const parseAppConfig = () => {
     }
 };
 
-const showToast = ({ type = 'success', title = '', message = '' } = {}) => {
+const showToast = ({ type = 'success', title = '', message = '', duration = null } = {}) => {
     const host = document.querySelector('[data-toast-host]');
     if (!host) {
         return;
@@ -3190,7 +3206,9 @@ const showToast = ({ type = 'success', title = '', message = '' } = {}) => {
         toast.remove();
     };
 
-    setTimeout(remove, 5000);
+    const defaultDuration = ['danger', 'error', 'warning'].includes(type) ? 8000 : 7000;
+    const requestedDuration = Number(duration);
+    setTimeout(remove, Number.isFinite(requestedDuration) && requestedDuration > 0 ? requestedDuration : defaultDuration);
     toast.addEventListener('click', remove);
 };
 

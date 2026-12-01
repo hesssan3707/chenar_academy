@@ -239,7 +239,7 @@
                     
                     <div class="field">
                         <label class="field__label">شماره موبایل</label>
-                        <input type="text" name="phone" id="login-phone" class="field__input" dir="ltr" placeholder="09xxxxxxxxx" required>
+                        <input type="text" name="phone" id="login-phone" class="field__input" dir="ltr" placeholder="09xxxxxxxxx" required data-guest-checkout-phone>
                         <div class="field__error" data-field-error="phone" hidden></div>
                     </div>
 
@@ -300,15 +300,17 @@
 
             <!-- Register View -->
             <div id="auth-view-register" hidden>
-                <form action="{{ route('register.store') }}" method="POST" class="stack stack--sm">
+                <form action="{{ route('register.store') }}" method="POST" class="stack stack--sm" data-auth-ajax="1">
                     @csrf
+                    <div class="field__error" data-form-error hidden></div>
                     <div class="field">
                         <label class="field__label">نام و نام خانوادگی</label>
                         <input type="text" name="name" class="field__input" required>
                     </div>
                     <div class="field">
                         <label class="field__label">شماره موبایل</label>
-                        <input type="text" name="phone" id="register-phone" class="field__input" dir="ltr" placeholder="09xxxxxxxxx" required>
+                        <input type="text" name="phone" id="register-phone" class="field__input" dir="ltr" placeholder="09xxxxxxxxx" required data-guest-checkout-phone>
+                        <div class="field__error" data-field-error="phone" hidden></div>
                     </div>
                     <div class="field">
                         <label class="field__label">رمز عبور</label>
@@ -366,7 +368,7 @@
                     @csrf
                     <div class="field">
                         <label class="field__label">شماره موبایل</label>
-                        <input type="text" name="phone" id="forgot-phone" class="field__input" dir="ltr" placeholder="09xxxxxxxxx" required>
+                        <input type="text" name="phone" id="forgot-phone" class="field__input" dir="ltr" placeholder="09xxxxxxxxx" required data-guest-checkout-phone>
                     </div>
                     <div class="field">
                         <label class="field__label">کد تایید</label>
@@ -420,6 +422,25 @@
         </div>
     </div>
 
+    <div id="guest-checkout-modal" class="spa-modal" role="dialog" aria-modal="true" aria-labelledby="guest-checkout-title">
+        <div class="spa-modal-content" style="max-width: 450px;">
+            <div class="cluster mb-4" style="justify-content: space-between;">
+                <h3 class="h3" id="guest-checkout-title">ادامه تسویه حساب</h3>
+                <button class="btn btn--ghost btn--sm" type="button" onclick="closeModal('guest-checkout-modal')" aria-label="بستن">×</button>
+            </div>
+            <p class="text-muted mb-4">برای ادامه، شماره موبایل خود را وارد کنید.</p>
+            <form action="{{ route('checkout.guest.identify') }}" method="post" class="stack stack--sm" data-guest-checkout-form>
+                @csrf
+                <div class="field">
+                    <label class="field__label" for="guest-checkout-phone">شماره موبایل</label>
+                    <input id="guest-checkout-phone" name="phone" type="tel" class="field__input" dir="ltr" autocomplete="tel" placeholder="09xxxxxxxxx" required>
+                    <div class="field__error" data-guest-checkout-error hidden></div>
+                </div>
+                <button type="submit" class="btn btn--primary w-full">مرحله بعدی</button>
+            </form>
+        </div>
+    </div>
+
     <!-- Cart Modal -->
     <div id="cart-modal" class="spa-modal">
         <div class="spa-modal-content" style="max-width: 450px;">
@@ -446,7 +467,7 @@
                     @auth
                         <a href="{{ route('checkout.index') }}" class="btn btn--primary w-full" onclick="closeModal('cart-modal')">تسویه حساب</a>
                     @else
-                        <a href="#" class="btn btn--primary w-full" onclick="closeModal('cart-modal'); openModal('auth-modal'); return false;">تسویه حساب</a>
+                        <a href="#" class="btn btn--primary w-full" onclick="closeModal('cart-modal'); openModal('guest-checkout-modal'); return false;">تسویه حساب</a>
                     @endauth
                 </div>
             </div>

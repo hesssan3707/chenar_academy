@@ -58,8 +58,20 @@ class CartController extends Controller
 
     public function storeItem(Request $request): RedirectResponse|\Illuminate\Http\JsonResponse
     {
+        $productId = $request->input('product_id');
+        if (is_string($productId)) {
+            $request->merge([
+                'product_id' => strtr(trim($productId), [
+                    '۰' => '0', '۱' => '1', '۲' => '2', '۳' => '3', '۴' => '4',
+                    '۵' => '5', '۶' => '6', '۷' => '7', '۸' => '8', '۹' => '9',
+                    '٠' => '0', '١' => '1', '٢' => '2', '٣' => '3', '٤' => '4',
+                    '٥' => '5', '٦' => '6', '٧' => '7', '٨' => '8', '٩' => '9',
+                ]),
+            ]);
+        }
+
         $validated = $request->validate([
-            'product_id' => ['required', 'integer', 'exists:products,id'],
+            'product_id' => ['bail', 'required', 'integer', 'exists:products,id'],
         ]);
 
         $product = Product::query()->where('status', 'published')->findOrFail($validated['product_id']);

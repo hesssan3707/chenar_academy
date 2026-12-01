@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Auth;
 use App\Http\Controllers\Controller;
 use App\Models\OtpCode;
 use App\Models\User;
+use App\Services\Commerce\GuestCheckoutCartHandoff;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -19,7 +21,7 @@ class RegisterController extends Controller
         return view('auth.register');
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request, GuestCheckoutCartHandoff $cartHandoff): RedirectResponse|JsonResponse
     {
         $validated = $request->validate([
             'phone' => ['required', 'string', 'max:20'],
@@ -28,6 +30,7 @@ class RegisterController extends Controller
             'password_confirmation' => ['required', 'string', 'max:120'],
             'otp_code' => ['required', 'string', 'max:10'],
         ]);
+        $cartHandoff->assertPhoneMatchesPendingHandoff($request, $validated['phone']);
 
         if (User::query()->where('phone', $validated['phone'])->exists()) {
             throw ValidationException::withMessages([
@@ -53,10 +56,20 @@ class RegisterController extends Controller
             $user->forceFill(['phone_verified_at' => now()])->save();
         }
 
+        $removedOwnedProducts = $cartHandoff->replaceUserCartWithGuestCart($request, $user, $validated['phone']);
         Auth::guard('web')->login($user);
         $request->session()->regenerate();
+        $cartHandoff->flashRemovedOwnedProductsNotice($request, $removedOwnedProducts);
 
-        return redirect()->intended(route('panel.library.index'));
+        $redirect = redirect()->intended(route('panel.library.index'));
+        if ($request->expectsJson()) {
+            return response()->json([
+                'ok' => true,
+                'redirect_to' => $redirect->getTargetUrl(),
+            ]);
+        }
+
+        return $redirect;
     }
 
     private function consumeOtpOrFail(string $phone, string $purpose, string $code): void

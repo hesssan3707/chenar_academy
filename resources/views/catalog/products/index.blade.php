@@ -103,7 +103,7 @@
                                                             </div>
                                                         @endif
                                                         @if (! $purchased)
-                                                            <form method="post" action="{{ $product->isFree() ? route('checkout.free', $product->id) : route('cart.items.store') }}" class="cart-inline-form">
+                                                            <form method="post" action="{{ route('cart.items.store') }}" class="cart-inline-form">
                                                                 @csrf
                                                                 <input type="hidden" name="product_id" value="{{ $product->id }}">
                                                                 <button class="cart-inline-icon" type="submit" aria-label="افزودن به سبد خرید">
@@ -166,7 +166,7 @@
                                                 </div>
                                             @endif
                                             @if (! $purchased)
-                                                <form method="post" action="{{ $product->isFree() ? route('checkout.free', $product->id) : route('cart.items.store') }}" class="cart-inline-form">
+                                                <form method="post" action="{{ route('cart.items.store') }}" class="cart-inline-form">
                                                     @csrf
                                                     <input type="hidden" name="product_id" value="{{ $product->id }}">
                                                     <button class="cart-inline-icon" type="submit" aria-label="افزودن به سبد خرید">

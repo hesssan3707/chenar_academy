@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Auth;
 use App\Http\Controllers\Controller;
 use App\Models\OtpCode;
 use App\Models\User;
+use App\Services\Commerce\GuestCheckoutCartHandoff;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -31,7 +32,7 @@ class LoginController extends Controller
         return view('auth.forgot-password');
     }
 
-    public function authenticate(Request $request): RedirectResponse|JsonResponse
+    public function authenticate(Request $request, GuestCheckoutCartHandoff $cartHandoff): RedirectResponse|JsonResponse
     {
         $guard = Auth::guard('web');
 
@@ -42,6 +43,7 @@ class LoginController extends Controller
             'otp_code' => ['nullable', 'string', 'max:10'],
             'remember' => ['nullable'],
         ]);
+        $cartHandoff->assertPhoneMatchesPendingHandoff($request, $validated['phone']);
 
         if ($validated['action'] === 'login_password') {
             $request->validate([
@@ -73,9 +75,11 @@ class LoginController extends Controller
                 ]);
             }
 
+            $removedOwnedProducts = $cartHandoff->replaceUserCartWithGuestCart($request, $user, $validated['phone']);
             $guard->login($user, $request->boolean('remember'));
 
             $request->session()->regenerate();
+            $cartHandoff->flashRemovedOwnedProductsNotice($request, $removedOwnedProducts);
 
             $redirect = redirect()->intended(route('panel.library.index'));
             if ($request->expectsJson()) {
@@ -102,8 +106,10 @@ class LoginController extends Controller
 
         $this->consumeOtpOrFail($validated['phone'], 'login', (string) $validated['otp_code']);
 
+        $removedOwnedProducts = $cartHandoff->replaceUserCartWithGuestCart($request, $user, $validated['phone']);
         $guard->login($user, $request->boolean('remember'));
         $request->session()->regenerate();
+        $cartHandoff->flashRemovedOwnedProductsNotice($request, $removedOwnedProducts);
 
         $redirect = redirect()->intended(route('panel.library.index'));
         if ($request->expectsJson()) {
@@ -185,7 +191,7 @@ class LoginController extends Controller
         return $redirect;
     }
 
-    public function forgotStore(Request $request): RedirectResponse
+    public function forgotStore(Request $request, GuestCheckoutCartHandoff $cartHandoff): RedirectResponse
     {
         $validated = $request->validate([
             'phone' => ['required', 'string', 'max:20'],
@@ -193,6 +199,7 @@ class LoginController extends Controller
             'password' => $this->passwordPolicyRules(true),
             'password_confirmation' => ['required', 'string', 'max:120'],
         ]);
+        $cartHandoff->assertPhoneMatchesPendingHandoff($request, $validated['phone']);
 
         $user = User::query()->where('phone', $validated['phone'])->first();
 
@@ -208,8 +215,10 @@ class LoginController extends Controller
             'password' => $validated['password'],
         ])->save();
 
+        $removedOwnedProducts = $cartHandoff->replaceUserCartWithGuestCart($request, $user, $validated['phone']);
         Auth::guard('web')->login($user);
         $request->session()->regenerate();
+        $cartHandoff->flashRemovedOwnedProductsNotice($request, $removedOwnedProducts);
 
         return redirect()->intended(route('panel.library.index'));
     }
