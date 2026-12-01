@@ -46,6 +46,8 @@ class ContactController extends Controller
 
         return view('pages.contact', [
             'socialLinks' => $socialLinks,
+            'contactName' => (string) (auth()->user()?->name ?? ''),
+            'contactPhone' => (string) (auth()->user()?->phone ?? ''),
         ]);
     }
 

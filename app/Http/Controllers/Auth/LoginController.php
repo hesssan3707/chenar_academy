@@ -53,25 +53,25 @@ class LoginController extends Controller
             $user = User::query()->where('phone', $validated['phone'])->first();
             if (! $user) {
                 throw ValidationException::withMessages([
-                    'phone' => 'Phone number not found.',
+                    'phone' => __('messages.auth.phone_not_found'),
                 ]);
             }
 
             if (! $user->is_active) {
                 throw ValidationException::withMessages([
-                    'phone' => 'Account is inactive.',
+                    'phone' => __('messages.auth.account_inactive'),
                 ]);
             }
 
             if (! is_string($user->password) || $user->password === '') {
                 throw ValidationException::withMessages([
-                    'password' => 'Password login is not available for this account. Please login using OTP.',
+                    'password' => __('messages.auth.password_otp_only'),
                 ]);
             }
 
             if (! Hash::check((string) $validated['password'], (string) $user->password)) {
                 throw ValidationException::withMessages([
-                    'password' => 'Incorrect password.',
+                    'password' => __('messages.auth.incorrect_password'),
                 ]);
             }
 
@@ -100,7 +100,7 @@ class LoginController extends Controller
 
         if (! $user) {
             throw ValidationException::withMessages([
-                'phone' => 'Phone number not found.',
+                'phone' => __('messages.auth.phone_not_found'),
             ]);
         }
 
@@ -205,7 +205,7 @@ class LoginController extends Controller
 
         if (! $user) {
             throw ValidationException::withMessages([
-                'phone' => 'Phone number not found.',
+                'phone' => __('messages.auth.phone_not_found'),
             ]);
         }
 

@@ -76,14 +76,14 @@
                         </label>
                         <label class="field">
                             <span class="field__label">نام و نام خانوادگی</span>
-                            <input name="name" type="text" placeholder="مثلا: علی علوی" value="{{ old('name') }}" required>
+                            <input name="name" type="text" placeholder="مثلا: علی علوی" value="{{ old('name', $contactName ?? '') }}" required>
                             @error('name')
                                 <div class="field__error">{{ $message }}</div>
                             @enderror
                         </label>
                         <label class="field">
                             <span class="field__label" data-contact-label>شماره تماس یا ایمیل</span>
-                            <input name="contact" type="text" placeholder="شماره تماس یا نشانی ایمیل شما" value="{{ old('contact') }}" data-contact-value required>
+                            <input name="contact" type="text" placeholder="شماره تماس یا نشانی ایمیل شما" value="{{ old('contact', $contactPhone ?? '') }}" data-contact-value required>
                             @error('contact')
                                 <div class="field__error">{{ $message }}</div>
                             @enderror

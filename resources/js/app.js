@@ -2,6 +2,7 @@ import './bootstrap';
 import '@majidh1/jalalidatepicker/dist/jalalidatepicker.min.css';
 import '@majidh1/jalalidatepicker/dist/jalalidatepicker.min.js';
 import './spa.js';
+import { initCardToCardPage } from './card-to-card.js';
 
 document.addEventListener('DOMContentLoaded', () => {
     initApp();
@@ -46,6 +47,7 @@ window.initApp = function() {
     initCourseLessonPlayerUi();
     initProductsAllUi();
     initCheckoutCouponUi();
+    initCardToCardPage();
     initProductCardMarquees();
 
     const surveyModal = document.querySelector('[data-survey-modal]');

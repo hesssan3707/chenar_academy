@@ -94,6 +94,28 @@
                     </div>
                 </div>
 
+                @php($trustEmbed = trim((string) ($about['trust_embed'] ?? '')))
+                @php($medalsEmbed = trim((string) ($about['medals_embed'] ?? '')))
+                @if($trustEmbed !== '' || $medalsEmbed !== '')
+                    <section class="panel about-credentials" aria-labelledby="about-credentials-title">
+                        <h2 class="h3" id="about-credentials-title">نمادها، مجوزها و افتخارات</h2>
+                        <div class="about-credentials__grid">
+                            @if($trustEmbed !== '')
+                                <div class="about-credentials__item">
+                                    <h3 class="h4">نماد اعتماد و مجوزها</h3>
+                                    <div class="about-credentials__embed" data-about-embed>{!! $trustEmbed !!}</div>
+                                </div>
+                            @endif
+                            @if($medalsEmbed !== '')
+                                <div class="about-credentials__item">
+                                    <h3 class="h4">مدال‌ها و افتخارات</h3>
+                                    <div class="about-credentials__embed" data-about-embed>{!! $medalsEmbed !!}</div>
+                                </div>
+                            @endif
+                        </div>
+                    </section>
+                @endif
+
                 <div class="panel" style="display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; border-color: var(--ds-color-brand-border); background: var(--ds-color-brand-soft);">
                     <div style="display: flex; align-items: center; gap: 14px;">
                         <div class="spa-icon-tile spa-icon-tile--round" style="background: var(--ds-brand); border-color: transparent; color: var(--ds-color-on-brand);">

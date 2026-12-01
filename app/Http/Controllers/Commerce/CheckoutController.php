@@ -320,15 +320,15 @@ class CheckoutController extends Controller
             $payment->forceFill([
                 'status' => 'failed',
                 'meta' => [
-                    'error' => $result['error'] ?? 'Unknown error',
-                    'message' => $result['message'] ?? 'Failed to request payment',
+                    'error' => $result['error'] ?? __('messages.payment.unknown_error'),
+                    'message' => $result['message'] ?? __('messages.payment.request_failed'),
                 ],
             ])->save();
 
             return redirect()->route('checkout.index')->with('toast', [
                 'type' => 'error',
                 'title' => 'خطا در درخواست پرداخت',
-                'message' => $result['message'] ?? 'درخواست پرداخت ناموفق بود.',
+                'message' => __('messages.payment.request_failed'),
             ]);
         }
 
@@ -384,15 +384,15 @@ class CheckoutController extends Controller
             $payment->forceFill([
                 'status' => 'failed',
                 'meta' => array_merge($payment->meta ?? [], [
-                    'verification_error' => $result['error'] ?? 'Unknown error',
-                    'verification_message' => $result['message'] ?? 'Verification failed',
+                    'verification_error' => $result['error'] ?? __('messages.payment.unknown_error'),
+                    'verification_message' => $result['message'] ?? __('messages.payment.verification_failed'),
                 ]),
             ])->save();
 
             return redirect()->route('checkout.index')->with('toast', [
                 'type' => 'error',
                 'title' => 'تایید پرداخت ناموفق',
-                'message' => $result['message'] ?? 'پرداخت تایید نشد.',
+                'message' => __('messages.payment.verification_failed'),
             ]);
         }
 
@@ -477,42 +477,15 @@ class CheckoutController extends Controller
             return redirect()->route('checkout.index');
         }
 
-        $cards = [];
-        if (Schema::hasTable('settings')) {
-            $cards = [
-                [
-                    'name' => $this->settingString('commerce.card_to_card.card1.name'),
-                    'number' => $this->settingString('commerce.card_to_card.card1.number'),
-                ],
-                [
-                    'name' => $this->settingString('commerce.card_to_card.card2.name'),
-                    'number' => $this->settingString('commerce.card_to_card.card2.number'),
-                ],
-            ];
-
-            $cards = array_values(array_filter($cards, function (array $card) {
-                return trim((string) ($card['number'] ?? '')) !== '';
-            }));
-        }
-
-        if (! $cart || $items->isEmpty()) {
-            return view('commerce.checkout.card-to-card', [
-                'cart' => $cart,
-                'items' => $items,
-                'cardToCardCards' => $cards,
-                ...$invoice,
-            ]);
-        }
-
         return view('commerce.checkout.card-to-card', [
             'cart' => $cart,
             'items' => $items,
-            'cardToCardCards' => $cards,
+            'cardToCardCards' => $this->cardToCardCards(),
             ...$invoice,
         ]);
     }
 
-    public function cardToCardStore(Request $request): RedirectResponse
+    public function cardToCardStore(Request $request): RedirectResponse|JsonResponse
     {
         $cart = $this->findActiveUserCart($request);
         $items = $this->getCartItems($cart);
@@ -531,13 +504,26 @@ class CheckoutController extends Controller
             return $this->completeZeroTotalCheckout($request, $cart, $items, $invoice, $currency);
         }
 
+        if ($this->cardToCardCards() === []) {
+            $message = __('messages.card_to_card.cards_required');
+
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'message' => $message,
+                    'errors' => ['receipt' => [$message]],
+                ], 422);
+            }
+
+            return redirect()->back()->withErrors(['receipt' => $message]);
+        }
+
         $validated = $request->validate([
-            'receipt' => ['required', 'file', 'max:5120', 'mimes:jpg,jpeg,png,pdf'],
+            'receipt' => ['required', 'image', 'max:2048', 'mimes:jpg,jpeg,png,webp'],
         ]);
 
         $receiptFile = $validated['receipt'] instanceof UploadedFile ? $validated['receipt'] : null;
         if (! $receiptFile) {
-            return redirect()->back()->withInput()->withErrors(['receipt' => 'رسید پرداخت معتبر نیست.']);
+            return redirect()->back()->withInput()->withErrors(['receipt' => __('messages.card_to_card.receipt_invalid')]);
         }
 
         $subtotal = (int) $invoice['subtotal'];
@@ -549,6 +535,18 @@ class CheckoutController extends Controller
         $couponCode = (string) ($invoice['couponCode'] ?? '');
 
         $media = $this->storeUploadedMedia($receiptFile, 'local', 'receipts');
+        if (! $media) {
+            $message = __('messages.card_to_card.receipt_store_failed');
+
+            if ($request->expectsJson()) {
+                return response()->json([
+                    'message' => $message,
+                    'errors' => ['receipt' => [$message]],
+                ], 422);
+            }
+
+            return redirect()->back()->withInput()->withErrors(['receipt' => $message]);
+        }
 
         $order = DB::transaction(function () use ($request, $cart, $items, $subtotal, $discountAmount, $total, $coupon, $couponCode, $taxPercent, $taxAmount, $media, $currency) {
             $order = Order::query()->create([
@@ -620,11 +618,41 @@ class CheckoutController extends Controller
 
         $request->session()->forget('checkout_coupon_code');
 
+        if ($request->expectsJson()) {
+            return response()->json([
+                'ok' => true,
+                'redirect_to' => route('panel.orders.show', $order->id),
+                'message' => __('messages.card_to_card.order_created'),
+            ]);
+        }
+
         return redirect()->route('panel.orders.show', $order->id)->with('toast', [
             'type' => 'success',
-            'title' => 'ثبت شد',
-            'message' => 'سفارش شما ثبت شد و پس از بررسی رسید تایید خواهد شد.',
+            'title' => __('messages.card_to_card.order_created_title'),
+            'message' => __('messages.card_to_card.order_created'),
         ]);
+    }
+
+    private function cardToCardCards(): array
+    {
+        if (! Schema::hasTable('settings')) {
+            return [];
+        }
+
+        $cards = [
+            [
+                'name' => $this->settingString('commerce.card_to_card.card1.name'),
+                'number' => $this->settingString('commerce.card_to_card.card1.number'),
+            ],
+            [
+                'name' => $this->settingString('commerce.card_to_card.card2.name'),
+                'number' => $this->settingString('commerce.card_to_card.card2.number'),
+            ],
+        ];
+
+        return array_values(array_filter($cards, static function (array $card): bool {
+            return trim((string) ($card['number'] ?? '')) !== '';
+        }));
     }
 
 

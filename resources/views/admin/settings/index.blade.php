@@ -126,6 +126,24 @@
                                 <div class="field__error">{{ $message }}</div>
                             @enderror
                         </label>
+
+                        <label class="field">
+                            <span class="field__label">نماد اعتماد، مجوزها و لینک تصاویر</span>
+                            <textarea name="about_trust_embed" dir="ltr" rows="5" spellcheck="false" placeholder="تگ تصویر یا لینک تصویر را وارد کنید">{{ old('about_trust_embed', (string) ($about['trust_embed'] ?? '')) }}</textarea>
+                            <span class="field__hint">برای نمایش امن، تگ‌های تصویر و لینک تصویر پشتیبانی می‌شوند؛ تگ‌های اسکریپت اجرا نمی‌شوند.</span>
+                            @error('about_trust_embed')
+                                <div class="field__error">{{ $message }}</div>
+                            @enderror
+                        </label>
+
+                        <label class="field">
+                            <span class="field__label">مدال‌ها و افتخارات</span>
+                            <textarea name="about_medals_embed" dir="ltr" rows="5" spellcheck="false" placeholder="تگ تصویر یا لینک تصویر را وارد کنید">{{ old('about_medals_embed', (string) ($about['medals_embed'] ?? '')) }}</textarea>
+                            <span class="field__hint">می‌توانید تگ عکس یا تصویر لینک‌دار مدال‌ها و افتخارات را وارد کنید؛ تگ‌های اسکریپت اجرا نمی‌شوند.</span>
+                            @error('about_medals_embed')
+                                <div class="field__error">{{ $message }}</div>
+                            @enderror
+                        </label>
                     </div>
 
                     <div class="settings-tab-panel" data-settings-panel="reviews" hidden>

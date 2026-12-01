@@ -21,6 +21,8 @@ class SettingController extends Controller
             'title' => '',
             'subtitle' => '',
             'body' => '',
+            'trust_embed' => '',
+            'medals_embed' => '',
         ];
 
         $reviewsArePublic = true;
@@ -59,6 +61,8 @@ class SettingController extends Controller
                 $about['title'] = is_string($value['title'] ?? null) ? (string) $value['title'] : '';
                 $about['subtitle'] = is_string($value['subtitle'] ?? null) ? (string) $value['subtitle'] : '';
                 $about['body'] = is_string($value['body'] ?? null) ? (string) $value['body'] : '';
+                $about['trust_embed'] = is_string($value['trust_embed'] ?? null) ? (string) $value['trust_embed'] : '';
+                $about['medals_embed'] = is_string($value['medals_embed'] ?? null) ? (string) $value['medals_embed'] : '';
             }
 
             $reviewsArePublic = $this->settingBool('commerce.reviews.public', true);
@@ -187,6 +191,8 @@ class SettingController extends Controller
             'about_title' => ['nullable', 'string', 'max:120'],
             'about_subtitle' => ['nullable', 'string', 'max:255'],
             'about_body' => ['nullable', 'string', 'max:10000'],
+            'about_trust_embed' => ['nullable', 'string', 'max:50000'],
+            'about_medals_embed' => ['nullable', 'string', 'max:50000'],
             'reviews_public' => ['nullable', 'boolean'],
             'ratings_public' => ['nullable', 'boolean'],
             'reviews_require_approval' => ['nullable', 'boolean'],
@@ -233,6 +239,8 @@ class SettingController extends Controller
             $title = $validated['about_title'] ?? null;
             $subtitle = $validated['about_subtitle'] ?? null;
             $body = $validated['about_body'] ?? null;
+            $trustEmbed = $validated['about_trust_embed'] ?? '';
+            $medalsEmbed = $validated['about_medals_embed'] ?? '';
 
             Setting::query()->updateOrCreate(
                 ['key' => 'page.about', 'group' => 'pages'],
@@ -240,6 +248,8 @@ class SettingController extends Controller
                     'title' => $title,
                     'subtitle' => $subtitle,
                     'body' => $body,
+                    'trust_embed' => $trustEmbed,
+                    'medals_embed' => $medalsEmbed,
                 ]]
             );
 
