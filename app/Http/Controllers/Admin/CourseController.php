@@ -9,6 +9,7 @@ use App\Models\CourseLesson;
 use App\Models\CourseSection;
 use App\Models\Media;
 use App\Models\Product;
+use App\Support\ContentCacheInvalidator;
 use App\Support\VideoEmbedHelper;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -90,6 +91,7 @@ class CourseController extends Controller
         ]);
 
         $product->categories()->sync(($validated['category_id'] ?? null) !== null ? [(int) $validated['category_id']] : []);
+        app(ContentCacheInvalidator::class)->productsChanged();
 
         Course::query()->create([
             'product_id' => $product->id,
@@ -173,6 +175,7 @@ class CourseController extends Controller
         ])->save();
 
         $product->categories()->sync(($validated['category_id'] ?? null) !== null ? [(int) $validated['category_id']] : []);
+        app(ContentCacheInvalidator::class)->productsChanged();
 
         $courseRow = Course::query()->find($product->id);
         if (! $courseRow) {

@@ -9,6 +9,7 @@ use App\Models\Product;
 use App\Models\Ticket;
 use App\Models\User;
 use App\Support\Currency;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\View\View;
@@ -63,6 +64,7 @@ class DashboardController extends Controller
         })->values();
 
         $sessionAnalytics = $this->sessionAnalytics();
+        $trafficAnalytics = $this->trafficAnalytics();
 
         return view('admin.dashboard', [
             'usersCount' => $usersCount,
@@ -73,7 +75,87 @@ class DashboardController extends Controller
             'publishedPostsCount' => $publishedPostsCount,
             'salesSeries' => $salesSeries,
             'sessionAnalytics' => $sessionAnalytics,
+            'trafficAnalytics' => $trafficAnalytics,
         ]);
+    }
+
+    private function trafficAnalytics(): array
+    {
+        $now = now();
+        $start = $now->copy()->startOfDay()->subDays(29);
+        $metrics = DB::table('traffic_minute_metrics')
+            ->where('bucket_at', '>=', $start)
+            ->orderBy('bucket_at')
+            ->get(['bucket_at', 'requests', 'page_views', 'unique_visitors'])
+            ->map(function ($row) {
+                $row->bucket_at = Carbon::parse($row->bucket_at);
+                $row->requests = (int) $row->requests;
+                $row->page_views = (int) $row->page_views;
+                $row->unique_visitors = (int) $row->unique_visitors;
+
+                return $row;
+            });
+
+        $minuteGroups = $metrics->keyBy(fn ($row) => $row->bucket_at->format('Y-m-d H:i:00'));
+        $hourGroups = $metrics->groupBy(fn ($row) => $row->bucket_at->copy()->startOfHour()->format('Y-m-d H:00:00'));
+        $dayGroups = $metrics->groupBy(fn ($row) => $row->bucket_at->toDateString());
+
+        $minuteSeries = collect(range(59, 0))->map(function (int $minutesAgo) use ($now, $minuteGroups) {
+            $bucket = $now->copy()->startOfMinute()->subMinutes($minutesAgo);
+            $row = $minuteGroups->get($bucket->format('Y-m-d H:i:00'));
+
+            return [
+                'label' => $bucket->format('H:i'),
+                'requests' => (int) ($row->requests ?? 0),
+                'page_views' => (int) ($row->page_views ?? 0),
+                'unique_visitors' => (int) ($row->unique_visitors ?? 0),
+                'time' => $bucket,
+            ];
+        })->values();
+
+        $hourSeries = collect(range(23, 0))->map(function (int $hoursAgo) use ($now, $hourGroups) {
+            $bucket = $now->copy()->startOfHour()->subHours($hoursAgo);
+            $rows = $hourGroups->get($bucket->format('Y-m-d H:00:00'), collect());
+
+            return [
+                'label' => $bucket->format('m/d H:00'),
+                'requests' => (int) $rows->sum('requests'),
+                'page_views' => (int) $rows->sum('page_views'),
+                'unique_visitors' => (int) $rows->max('unique_visitors'),
+                'time' => $bucket,
+            ];
+        })->values();
+
+        $daySeries = collect(range(29, 0))->map(function (int $daysAgo) use ($now, $dayGroups) {
+            $bucket = $now->copy()->startOfDay()->subDays($daysAgo);
+            $rows = $dayGroups->get($bucket->toDateString(), collect());
+
+            return [
+                'label' => $bucket->format('m/d'),
+                'requests' => (int) $rows->sum('requests'),
+                'page_views' => (int) $rows->sum('page_views'),
+                'unique_visitors' => (int) $rows->max('unique_visitors'),
+                'time' => $bucket,
+            ];
+        })->values();
+
+        $todayRows = $metrics->filter(fn ($row) => $row->bucket_at->gte($now->copy()->startOfDay()));
+        $lastHourRows = $metrics->filter(fn ($row) => $row->bucket_at->gte($now->copy()->subHour()));
+        $peak = $metrics
+            ->filter(fn ($row) => $row->unique_visitors > 0)
+            ->sortByDesc('unique_visitors')
+            ->first();
+
+        return [
+            'today_requests' => (int) $todayRows->sum('requests'),
+            'today_page_views' => (int) $todayRows->sum('page_views'),
+            'last_hour_page_views' => (int) $lastHourRows->sum('page_views'),
+            'peak_visitors' => (int) ($peak->unique_visitors ?? 0),
+            'peak_at' => $peak?->bucket_at,
+            'minute_series' => $minuteSeries,
+            'hour_series' => $hourSeries,
+            'day_series' => $daySeries,
+        ];
     }
 
     private function sessionAnalytics(): array

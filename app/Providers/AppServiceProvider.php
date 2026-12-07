@@ -7,12 +7,14 @@ use App\Models\CartItem;
 use App\Models\Category;
 use App\Models\Media;
 use App\Models\Post;
+use App\Models\PostBlock;
 use App\Models\Product;
 use App\Models\ProductAccess;
 use App\Models\Setting;
 use App\Models\SocialLink;
 use App\Models\Survey;
 use App\Models\SurveyResponse;
+use App\Support\ContentCacheInvalidator;
 use App\Services\Payment\MockPaymentGateway;
 use App\Services\Payment\PaymentGatewayInterface;
 use App\Services\Payment\ZarinpalGateway;
@@ -83,47 +85,21 @@ class AppServiceProvider extends ServiceProvider
             $view->with($commercePayload);
         });
 
-        $clearCacheGroup = function (string $group): void {
-            $keyListKey = "content_cache_keys.{$group}";
-
-            $keys = Cache::pull($keyListKey, []);
-            if (! is_array($keys)) {
-                $keys = [];
-            }
-
-            foreach ($keys as $cacheKey) {
-                if (is_string($cacheKey) && $cacheKey !== '') {
-                    Cache::forget($cacheKey);
-                }
-            }
-        };
-
-        Product::saved(function () use ($clearCacheGroup) {
-            $clearCacheGroup('products');
-            $clearCacheGroup('home');
+        Product::saved(fn () => app(ContentCacheInvalidator::class)->productsChanged());
+        Product::deleted(fn () => app(ContentCacheInvalidator::class)->productsChanged());
+        Category::saved(fn () => app(ContentCacheInvalidator::class)->categoriesChanged());
+        Category::deleted(fn () => app(ContentCacheInvalidator::class)->categoriesChanged());
+        Post::saved(fn () => app(ContentCacheInvalidator::class)->postsChanged());
+        Post::deleted(fn () => app(ContentCacheInvalidator::class)->postsChanged());
+        PostBlock::saved(fn () => app(ContentCacheInvalidator::class)->postsChanged());
+        PostBlock::deleted(fn () => app(ContentCacheInvalidator::class)->postsChanged());
+        Media::saved(function () {
+            Cache::forget('theme.assets.spa');
+            app(ContentCacheInvalidator::class)->mediaChanged();
         });
-
-        Product::deleted(function () use ($clearCacheGroup) {
-            $clearCacheGroup('products');
-            $clearCacheGroup('home');
-        });
-
-        Category::saved(function () use ($clearCacheGroup) {
-            $clearCacheGroup('products');
-        });
-
-        Category::deleted(function () use ($clearCacheGroup) {
-            $clearCacheGroup('products');
-        });
-
-        Post::saved(function () use ($clearCacheGroup) {
-            $clearCacheGroup('posts');
-            $clearCacheGroup('home');
-        });
-
-        Post::deleted(function () use ($clearCacheGroup) {
-            $clearCacheGroup('posts');
-            $clearCacheGroup('home');
+        Media::deleted(function () {
+            Cache::forget('theme.assets.spa');
+            app(ContentCacheInvalidator::class)->mediaChanged();
         });
 
         View::composer('partials.header', function ($view) {
@@ -262,6 +238,14 @@ class AppServiceProvider extends ServiceProvider
         });
 
         View::composer('layouts.spa', function ($view) {
+            $cachedTheme = Cache::get('theme.assets.spa');
+            if (is_array($cachedTheme) && isset($cachedTheme['backgrounds'], $cachedTheme['logoUrl'])) {
+                $view->with('spaBackgrounds', $cachedTheme['backgrounds']);
+                $view->with('spaLogoUrl', $cachedTheme['logoUrl']);
+
+                return;
+            }
+
             $backgrounds = [
                 'home' => '',
                 'videos' => '',
@@ -273,8 +257,19 @@ class AppServiceProvider extends ServiceProvider
                 'other_mobile' => '',
             ];
             $logoUrl = '';
+            $storeTheme = function () use (&$backgrounds, &$logoUrl): void {
+                Cache::forever('theme.assets.spa', [
+                    'backgrounds' => $backgrounds,
+                    'logoUrl' => $logoUrl,
+                ]);
+            };
+            $mediaUrl = fn (Media $media): string => route('media.stream', [
+                'media' => $media->id,
+                'v' => $media->updated_at?->timestamp ?? 0,
+            ]);
 
-            if (! Schema::hasTable('settings')) {
+            if (! Schema::hasTable('settings') || ! Schema::hasTable('media')) {
+                $storeTheme();
                 $view->with('spaBackgrounds', $backgrounds);
                 $view->with('spaLogoUrl', $logoUrl);
 
@@ -297,10 +292,11 @@ class AppServiceProvider extends ServiceProvider
                         $mime = strtolower((string) ($logoMedia->mime_type ?? ''));
                         $path = (string) ($logoMedia->path ?? '');
                         if ($disk === 'public' && $path !== '' && str_starts_with($mime, 'image/')) {
-                            $logoUrl = route('media.stream', $logoMedia->id);
+                            $logoUrl = $mediaUrl($logoMedia);
                         }
                     }
                 }
+                $storeTheme();
                 $view->with('spaLogoUrl', $logoUrl);
 
                 return;
@@ -327,6 +323,7 @@ class AppServiceProvider extends ServiceProvider
             }
 
             if ($ids->isEmpty() || ! Schema::hasTable('media')) {
+                $storeTheme();
                 $view->with('spaBackgrounds', $backgrounds);
                 $view->with('spaLogoUrl', $logoUrl);
 
@@ -342,7 +339,7 @@ class AppServiceProvider extends ServiceProvider
                     $mime = strtolower((string) ($logoMedia->mime_type ?? ''));
                     $path = (string) ($logoMedia->path ?? '');
                     if ($disk === 'public' && $path !== '' && str_starts_with($mime, 'image/')) {
-                        $logoUrl = route('media.stream', $logoMedia->id);
+                        $logoUrl = $mediaUrl($logoMedia);
                     }
                 }
             }
@@ -365,15 +362,15 @@ class AppServiceProvider extends ServiceProvider
                 }
 
                 if ($group === 'default') {
-                    $backgrounds['home'] = $backgrounds['home'] ?: route('media.stream', $media->id);
-                    $backgrounds['videos'] = $backgrounds['videos'] ?: route('media.stream', $media->id);
-                    $backgrounds['booklets'] = $backgrounds['booklets'] ?: route('media.stream', $media->id);
-                    $backgrounds['other'] = $backgrounds['other'] ?: route('media.stream', $media->id);
+                    $backgrounds['home'] = $backgrounds['home'] ?: $mediaUrl($media);
+                    $backgrounds['videos'] = $backgrounds['videos'] ?: $mediaUrl($media);
+                    $backgrounds['booklets'] = $backgrounds['booklets'] ?: $mediaUrl($media);
+                    $backgrounds['other'] = $backgrounds['other'] ?: $mediaUrl($media);
 
                     continue;
                 }
 
-                $backgrounds[$group] = route('media.stream', $media->id);
+                $backgrounds[$group] = $mediaUrl($media);
             }
 
             foreach (['home', 'videos', 'booklets', 'other'] as $group) {
@@ -381,19 +378,20 @@ class AppServiceProvider extends ServiceProvider
                 $mobileMedia = $mobileId ? $mediaById->get($mobileId) : null;
                 $mobileUrl = '';
                 if ($mobileMedia && $mobileMedia->disk === 'public' && str_starts_with(strtolower((string) $mobileMedia->mime_type), 'image/') && (string) $mobileMedia->path !== '') {
-                    $mobileUrl = route('media.stream', $mobileMedia->id);
+                    $mobileUrl = $mediaUrl($mobileMedia);
                 }
 
                 if (! $mobileUrl && ! $map[$group] && $mobileMap['default']) {
                     $defaultMobile = $mediaById->get($mobileMap['default']);
                     if ($defaultMobile && $defaultMobile->disk === 'public' && str_starts_with(strtolower((string) $defaultMobile->mime_type), 'image/') && (string) $defaultMobile->path !== '') {
-                        $mobileUrl = route('media.stream', $defaultMobile->id);
+                        $mobileUrl = $mediaUrl($defaultMobile);
                     }
                 }
 
                 $backgrounds[$group . '_mobile'] = $mobileUrl ?: $backgrounds[$group];
             }
 
+            $storeTheme();
             $view->with('spaBackgrounds', $backgrounds);
             $view->with('spaLogoUrl', $logoUrl);
         });

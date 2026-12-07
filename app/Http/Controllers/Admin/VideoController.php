@@ -7,6 +7,7 @@ use App\Models\Category;
 use App\Models\Media;
 use App\Models\Product;
 use App\Models\Video;
+use App\Support\ContentCacheInvalidator;
 use App\Support\VideoEmbedHelper;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -88,6 +89,7 @@ class VideoController extends Controller
         ]);
 
         $product->categories()->sync(($validated['category_id'] ?? null) !== null ? [(int) $validated['category_id']] : []);
+        app(ContentCacheInvalidator::class)->productsChanged();
 
         $durationSeconds = null;
         if (($validated['media_id'] ?? null) !== null) {
@@ -175,6 +177,7 @@ class VideoController extends Controller
         ])->save();
 
         $product->categories()->sync(($validated['category_id'] ?? null) !== null ? [(int) $validated['category_id']] : []);
+        app(ContentCacheInvalidator::class)->productsChanged();
 
         $videoPayload = [
             'meta' => [],

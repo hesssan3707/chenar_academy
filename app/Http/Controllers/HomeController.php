@@ -5,8 +5,8 @@ namespace App\Http\Controllers;
 use App\Models\Banner;
 use App\Models\Media;
 use App\Models\OrderItem;
-use App\Models\Post;
 use App\Models\Product;
+use App\Support\ContentCacheInvalidator;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
@@ -59,16 +59,7 @@ class HomeController extends Controller
                 ->all();
         });
 
-        $latestPostIds = Cache::rememberForever($latestPostsKey, function () {
-            return Post::query()
-                ->where('status', 'published')
-                ->whereNotNull('published_at')
-                ->where('published_at', '<=', now())
-                ->orderByDesc('published_at')
-                ->take(3)
-                ->pluck('id')
-                ->all();
-        });
+        $latestPosts = app(ContentCacheInvalidator::class)->rememberPublishedPostList($latestPostsKey, 3, 'home');
 
         $bestSellerProductIds = Cache::remember($bestSellersKey, 300, function () {
             return OrderItem::query()
@@ -104,12 +95,9 @@ class HomeController extends Controller
             ->with('thumbnailMedia')
             ->get()
             ->keyBy('id');
-        $latestPostsById = Post::query()->whereIn('id', $latestPostIds)->get()->keyBy('id');
-
         $specialOffers = collect($specialOfferIds)->map(fn (int $id) => $specialOffersById->get($id))->filter();
         $latestProducts = collect($latestProductIds)->map(fn (int $id) => $latestProductsById->get($id))->filter();
         $bestSellers = collect($bestSellerProductIds)->map(fn (int $id) => $bestSellersById->get($id))->filter();
-        $latestPosts = collect($latestPostIds)->map(fn (int $id) => $latestPostsById->get($id))->filter();
 
         $homeBanner = Banner::query()
             ->where('position', 'home')

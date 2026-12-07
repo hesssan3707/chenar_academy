@@ -8,6 +8,7 @@ use App\Models\Media;
 use App\Models\Product;
 use App\Models\ProductReview;
 use App\Models\Setting;
+use App\Support\ContentCacheInvalidator;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
@@ -30,11 +31,13 @@ class CourseController extends Controller
 
     public function show(Request $request, string $slug): View
     {
-        $course = Product::query()
-            ->where('slug', $slug)
-            ->where('type', 'course')
-            ->with(['thumbnailMedia', 'course.sections.lessons', 'institutionCategory', 'categories'])
-            ->firstOrFail();
+        $course = app(ContentCacheInvalidator::class)->rememberProductDetail($slug, function () use ($slug) {
+            return Product::query()
+                ->where('slug', $slug)
+                ->where('type', 'course')
+                ->with(['thumbnailMedia', 'course.sections.lessons', 'institutionCategory', 'categories'])
+                ->firstOrFail();
+        });
 
         $isPurchased = false;
         if ($request->user()) {

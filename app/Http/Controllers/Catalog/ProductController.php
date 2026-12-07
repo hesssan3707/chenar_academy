@@ -8,6 +8,7 @@ use App\Models\Media;
 use App\Models\Product;
 use App\Models\ProductReview;
 use App\Models\Setting;
+use App\Support\ContentCacheInvalidator;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -215,11 +216,13 @@ class ProductController extends Controller
 
     public function show(string $slug): View
     {
-        $product = Product::query()
-            ->where('slug', $slug)
-            ->whereIn('type', ['note', 'video'])
-            ->with(['thumbnailMedia', 'booklet.samplePdfMedia', 'booklet.fileMedia', 'parts', 'video.media', 'video.previewMedia', 'institutionCategory', 'categories'])
-            ->firstOrFail();
+        $product = app(ContentCacheInvalidator::class)->rememberProductDetail($slug, function () use ($slug) {
+            return Product::query()
+                ->where('slug', $slug)
+                ->whereIn('type', ['note', 'video'])
+                ->with(['thumbnailMedia', 'booklet.samplePdfMedia', 'booklet.fileMedia', 'parts', 'video.media', 'video.previewMedia', 'institutionCategory', 'categories'])
+                ->firstOrFail();
+        });
 
         $user = request()->user();
 

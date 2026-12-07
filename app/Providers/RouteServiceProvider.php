@@ -28,6 +28,10 @@ class RouteServiceProvider extends ServiceProvider
             return Limit::perMinute(60)->by($request->user()?->id ?: $request->ip());
         });
 
+        RateLimiter::for('global-ip', function (Request $request) {
+            return Limit::perMinute(60)->by('global-ip:'.($request->ip() ?: 'unknown'));
+        });
+
         $env = (string) config('app.env', 'production');
         $debug = (bool) config('app.debug', false);
         $app = resolve(\Illuminate\Foundation\Application::class);

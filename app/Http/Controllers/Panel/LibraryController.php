@@ -9,6 +9,7 @@ use App\Models\Media;
 use App\Models\Product;
 use App\Models\ProductPart;
 use App\Models\ProductReview;
+use App\Support\ContentCacheInvalidator;
 use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -69,11 +70,24 @@ class LibraryController extends Controller
         if ($selectedProduct) {
             abort_if(! $selectedProduct->userHasAccess($request->user()), 403);
 
-            if ($selectedProduct->type === 'course') {
-                $selectedProduct->load(['thumbnailMedia', 'course.sections.lessons']);
-            } else {
-                $selectedProduct->load(['thumbnailMedia', 'parts', 'video.media', 'booklet.fileMedia']);
-            }
+            $productId = (int) $selectedProduct->id;
+            $productType = (string) $selectedProduct->type;
+            $selectedProduct = app(ContentCacheInvalidator::class)->rememberProductDetail(
+                (string) $selectedProduct->slug,
+                function () use ($productId, $productType) {
+                    $query = Product::query()->whereKey($productId);
+
+                    if ($productType === 'course') {
+                        $query->with(['thumbnailMedia', 'course.sections.lessons', 'institutionCategory', 'categories']);
+                    } else {
+                        $query->with(['thumbnailMedia', 'parts', 'video.media', 'video.previewMedia', 'booklet.samplePdfMedia', 'booklet.fileMedia', 'institutionCategory', 'categories']);
+                    }
+
+                    return $query->firstOrFail();
+                }
+            );
+
+            abort_if(! $selectedProduct->userHasAccess($request->user()), 403);
 
             $userReview = ProductReview::query()
                 ->where('product_id', $selectedProduct->id)

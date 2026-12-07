@@ -3,9 +3,10 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
-use App\Models\OtpCode;
 use App\Models\User;
 use App\Services\Commerce\GuestCheckoutCartHandoff;
+use App\Services\Auth\AuthAttemptLimiter;
+use App\Services\Auth\OtpVerificationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -32,7 +33,12 @@ class LoginController extends Controller
         return view('auth.forgot-password');
     }
 
-    public function authenticate(Request $request, GuestCheckoutCartHandoff $cartHandoff): RedirectResponse|JsonResponse
+    public function authenticate(
+        Request $request,
+        GuestCheckoutCartHandoff $cartHandoff,
+        AuthAttemptLimiter $attemptLimiter,
+        OtpVerificationService $otpVerification
+    ): RedirectResponse|JsonResponse
     {
         $guard = Auth::guard('web');
 
@@ -50,30 +56,39 @@ class LoginController extends Controller
                 'password' => ['required', 'string', 'min:6', 'max:120', 'regex:/^[A-Za-z0-9]+$/'],
             ]);
 
+            $attemptPurpose = 'login.password';
+            $attemptLimiter->ensureAllowed($request, $attemptPurpose, $validated['phone']);
+
             $user = User::query()->where('phone', $validated['phone'])->first();
             if (! $user) {
+                $attemptLimiter->failed($request, $attemptPurpose, $validated['phone']);
                 throw ValidationException::withMessages([
                     'phone' => __('messages.auth.phone_not_found'),
                 ]);
             }
 
             if (! $user->is_active) {
+                $attemptLimiter->failed($request, $attemptPurpose, $validated['phone']);
                 throw ValidationException::withMessages([
                     'phone' => __('messages.auth.account_inactive'),
                 ]);
             }
 
             if (! is_string($user->password) || $user->password === '') {
+                $attemptLimiter->failed($request, $attemptPurpose, $validated['phone']);
                 throw ValidationException::withMessages([
                     'password' => __('messages.auth.password_otp_only'),
                 ]);
             }
 
             if (! Hash::check((string) $validated['password'], (string) $user->password)) {
+                $attemptLimiter->failed($request, $attemptPurpose, $validated['phone']);
                 throw ValidationException::withMessages([
                     'password' => __('messages.auth.incorrect_password'),
                 ]);
             }
+
+            $attemptLimiter->succeeded($attemptPurpose, $validated['phone']);
 
             $removedOwnedProducts = $cartHandoff->replaceUserCartWithGuestCart($request, $user, $validated['phone']);
             $guard->login($user, $request->boolean('remember'));
@@ -96,6 +111,8 @@ class LoginController extends Controller
             'otp_code' => ['required', 'string', 'max:10'],
         ]);
 
+        $otpVerification->verify($request, $validated['phone'], 'login', (string) $validated['otp_code']);
+
         $user = User::query()->where('phone', $validated['phone'])->first();
 
         if (! $user) {
@@ -103,8 +120,6 @@ class LoginController extends Controller
                 'phone' => __('messages.auth.phone_not_found'),
             ]);
         }
-
-        $this->consumeOtpOrFail($validated['phone'], 'login', (string) $validated['otp_code']);
 
         $removedOwnedProducts = $cartHandoff->replaceUserCartWithGuestCart($request, $user, $validated['phone']);
         $guard->login($user, $request->boolean('remember'));
@@ -122,7 +137,11 @@ class LoginController extends Controller
         return $redirect;
     }
 
-    public function authenticateAdmin(Request $request): RedirectResponse|JsonResponse
+    public function authenticateAdmin(
+        Request $request,
+        AuthAttemptLimiter $attemptLimiter,
+        OtpVerificationService $otpVerification
+    ): RedirectResponse|JsonResponse
     {
         $guard = Auth::guard('admin');
 
@@ -139,7 +158,11 @@ class LoginController extends Controller
                 'password' => ['required', 'string', 'min:6', 'max:120', 'regex:/^[A-Za-z0-9]+$/'],
             ]);
 
+            $attemptPurpose = 'admin.login.password';
+            $attemptLimiter->ensureAllowed($request, $attemptPurpose, $validated['phone']);
+
             if (! $guard->attempt(['phone' => $validated['phone'], 'password' => $validated['password']], $request->boolean('remember'))) {
+                $attemptLimiter->failed($request, $attemptPurpose, $validated['phone']);
                 throw ValidationException::withMessages([
                     'phone' => 'اطلاعات ورود صحیح نیست.',
                 ]);
@@ -148,7 +171,14 @@ class LoginController extends Controller
             $request->session()->regenerate();
 
             $user = $guard->user();
-            $this->ensureAdminOrFail($request, $user, 'admin');
+            try {
+                $this->ensureAdminOrFail($request, $user, 'admin');
+            } catch (ValidationException $exception) {
+                $attemptLimiter->failed($request, $attemptPurpose, $validated['phone']);
+                throw $exception;
+            }
+
+            $attemptLimiter->succeeded($attemptPurpose, $validated['phone']);
 
             $redirect = redirect()->intended(route('admin.dashboard'));
             if ($request->expectsJson()) {
@@ -165,6 +195,8 @@ class LoginController extends Controller
             'otp_code' => ['required', 'string', 'max:10'],
         ]);
 
+        $otpVerification->verify($request, $validated['phone'], 'admin_login', (string) $validated['otp_code']);
+
         $user = User::query()->where('phone', $validated['phone'])->first();
 
         if (! $user) {
@@ -173,12 +205,15 @@ class LoginController extends Controller
             ]);
         }
 
-        $this->consumeOtpOrFail($validated['phone'], 'admin_login', (string) $validated['otp_code']);
-
         $guard->login($user, $request->boolean('remember'));
         $request->session()->regenerate();
 
-        $this->ensureAdminOrFail($request, $user, 'admin');
+        try {
+            $this->ensureAdminOrFail($request, $user, 'admin');
+        } catch (ValidationException $exception) {
+            $attemptLimiter->failed($request, 'otp.verify.admin_login', $validated['phone']);
+            throw $exception;
+        }
 
         $redirect = redirect()->intended(route('admin.dashboard'));
         if ($request->expectsJson()) {
@@ -191,7 +226,11 @@ class LoginController extends Controller
         return $redirect;
     }
 
-    public function forgotStore(Request $request, GuestCheckoutCartHandoff $cartHandoff): RedirectResponse
+    public function forgotStore(
+        Request $request,
+        GuestCheckoutCartHandoff $cartHandoff,
+        OtpVerificationService $otpVerification
+    ): RedirectResponse
     {
         $validated = $request->validate([
             'phone' => ['required', 'string', 'max:20'],
@@ -201,6 +240,8 @@ class LoginController extends Controller
         ]);
         $cartHandoff->assertPhoneMatchesPendingHandoff($request, $validated['phone']);
 
+        $otpVerification->verify($request, $validated['phone'], 'password_reset', (string) $validated['otp_code']);
+
         $user = User::query()->where('phone', $validated['phone'])->first();
 
         if (! $user) {
@@ -208,8 +249,6 @@ class LoginController extends Controller
                 'phone' => __('messages.auth.phone_not_found'),
             ]);
         }
-
-        $this->consumeOtpOrFail($validated['phone'], 'password_reset', (string) $validated['otp_code']);
 
         $user->forceFill([
             'password' => $validated['password'],
@@ -241,33 +280,6 @@ class LoginController extends Controller
         $request->session()->regenerateToken();
 
         return redirect()->route('admin.login');
-    }
-
-    private function consumeOtpOrFail(string $phone, string $purpose, string $code): void
-    {
-        $otp = OtpCode::query()
-            ->where('phone', $phone)
-            ->where('purpose', $purpose)
-            ->whereNull('consumed_at')
-            ->where('expires_at', '>', now())
-            ->latest('id')
-            ->first();
-
-        if (! $otp) {
-            throw ValidationException::withMessages([
-                'otp_code' => 'کد نامعتبر است یا منقضی شده است.',
-            ]);
-        }
-
-        $otp->increment('attempts');
-
-        if (! Hash::check($code, $otp->code_hash)) {
-            throw ValidationException::withMessages([
-                'otp_code' => 'کد نامعتبر است.',
-            ]);
-        }
-
-        $otp->forceFill(['consumed_at' => now()])->save();
     }
 
     private function ensureAdminOrFail(Request $request, ?User $user, string $guard): void

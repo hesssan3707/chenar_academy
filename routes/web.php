@@ -72,15 +72,15 @@ Route::post('/contact', [ContactController::class, 'submit'])->name('contact.sub
 
 Route::middleware('guest')->group(function () {
     Route::get('/login', [LoginController::class, 'show'])->name('login');
-    Route::post('/login', [LoginController::class, 'authenticate'])->name('login.store');
+    Route::post('/login', [LoginController::class, 'authenticate'])->middleware('throttle:30,1')->name('login.store');
 
-    Route::post('/otp/send', [OtpController::class, 'send'])->name('otp.send');
+    Route::post('/otp/send', [OtpController::class, 'send'])->middleware('throttle:10,1')->name('otp.send');
 
     Route::get('/forgot-password', [LoginController::class, 'forgot'])->name('password.forgot');
-    Route::post('/forgot-password', [LoginController::class, 'forgotStore'])->name('password.forgot.store');
+    Route::post('/forgot-password', [LoginController::class, 'forgotStore'])->middleware('throttle:30,1')->name('password.forgot.store');
 
     Route::get('/register', [RegisterController::class, 'show'])->name('register');
-    Route::post('/register', [RegisterController::class, 'store'])->name('register.store');
+    Route::post('/register', [RegisterController::class, 'store'])->middleware('throttle:30,1')->name('register.store');
 });
 
 Route::post('/logout', [LoginController::class, 'logout'])
@@ -92,8 +92,8 @@ Route::prefix('admin')
     ->middleware('guest:admin')
     ->group(function () {
         Route::get('/login', [LoginController::class, 'showAdmin'])->name('login');
-        Route::post('/login', [LoginController::class, 'authenticateAdmin'])->name('login.store');
-        Route::post('/otp/send', [OtpController::class, 'send'])->name('otp.send');
+        Route::post('/login', [LoginController::class, 'authenticateAdmin'])->middleware('throttle:30,1')->name('login.store');
+        Route::post('/otp/send', [OtpController::class, 'send'])->middleware('throttle:10,1')->name('otp.send');
     });
 
 Route::prefix('admin')
@@ -227,7 +227,7 @@ Route::prefix('surveys')->name('surveys.')->group(function () {
     Route::post('/{survey}/responses', [SurveyResponseController::class, 'store'])->name('responses.store');
 });
 
-Route::get('/media/{media}/stream', function (\App\Models\Media $media) {
+Route::get('/media/{media}/stream', function (\Illuminate\Http\Request $request, \App\Models\Media $media) {
     if ((string) ($media->disk ?? '') !== 'public') {
         abort(404);
     }
@@ -254,10 +254,24 @@ Route::get('/media/{media}/stream', function (\App\Models\Media $media) {
         abort(404);
     }
 
-    return response()->file($absolutePath, [
+    $headers = [
         'Content-Type' => $mime !== '' ? $mime : 'application/octet-stream',
         'Content-Disposition' => 'inline; filename="'.$filename.'"',
-    ]);
+        'X-Content-Type-Options' => 'nosniff',
+    ];
+
+    if (str_starts_with(strtolower($mime), 'image/')) {
+        $version = (string) ($media->updated_at?->timestamp ?? '0');
+        $hasCurrentVersion = $version !== '0' && hash_equals($version, (string) $request->query('v', ''));
+        $headers['Cache-Control'] = $hasCurrentVersion
+            ? 'public, max-age=31536000, immutable'
+            : 'public, max-age=300, must-revalidate';
+    } else {
+        $headers['Cache-Control'] = 'private, no-store, max-age=0';
+        $headers['Pragma'] = 'no-cache';
+    }
+
+    return response()->file($absolutePath, $headers);
 })->name('media.stream');
 
 Route::prefix('blog')->name('blog.')->group(function () {

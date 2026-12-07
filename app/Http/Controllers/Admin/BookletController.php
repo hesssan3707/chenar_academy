@@ -7,6 +7,7 @@ use App\Models\Booklet as BookletRecord;
 use App\Models\Category;
 use App\Models\Media;
 use App\Models\Product;
+use App\Support\ContentCacheInvalidator;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
@@ -81,6 +82,7 @@ class BookletController extends Controller
         ]);
 
         $booklet->categories()->sync(($validated['category_id'] ?? null) !== null ? [(int) $validated['category_id']] : []);
+        app(ContentCacheInvalidator::class)->productsChanged();
 
         BookletRecord::query()->updateOrCreate(['product_id' => $booklet->id], [
             'file_media_id' => $validated['booklet_file_media_id'],
@@ -160,6 +162,7 @@ class BookletController extends Controller
         ])->save();
 
         $bookletModel->categories()->sync(($validated['category_id'] ?? null) !== null ? [(int) $validated['category_id']] : []);
+        app(ContentCacheInvalidator::class)->productsChanged();
 
         BookletRecord::query()->updateOrCreate(['product_id' => $bookletModel->id], [
             'file_media_id' => $validated['booklet_file_media_id'],

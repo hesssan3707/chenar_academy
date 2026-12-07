@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Category;
 use App\Models\Product;
+use App\Support\ContentCacheInvalidator;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -69,6 +70,8 @@ class DiscountController extends Controller
                 ]);
         });
 
+        app(ContentCacheInvalidator::class)->productsChanged();
+
         return redirect()->route('admin.discounts.category')->with('toast', [
             'type' => 'success',
             'title' => 'اعمال شد',
@@ -120,6 +123,8 @@ class DiscountController extends Controller
                     'discount_value' => $discountValue,
                 ]);
         });
+
+        app(ContentCacheInvalidator::class)->productsChanged();
 
         return redirect()->route('admin.discounts.category')->with('toast', [
             'type' => 'success',

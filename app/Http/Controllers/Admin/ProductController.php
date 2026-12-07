@@ -8,6 +8,7 @@ use App\Models\Category;
 use App\Models\Course;
 use App\Models\Product;
 use App\Models\Video;
+use App\Support\ContentCacheInvalidator;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -108,6 +109,8 @@ class ProductController extends Controller
 
             $productModel->categories()->syncWithoutDetaching([$categoryId]);
         });
+
+        app(ContentCacheInvalidator::class)->productsChanged();
 
         return redirect()->back();
     }
@@ -307,6 +310,7 @@ class ProductController extends Controller
         }
 
         $product->categories()->syncWithoutDetaching([$categoryId]);
+        app(ContentCacheInvalidator::class)->productsChanged();
     }
 
     private function syncProductTypeDetailRecord(Product $product, ?string $previousType = null): void

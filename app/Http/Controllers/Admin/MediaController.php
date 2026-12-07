@@ -187,6 +187,8 @@ class MediaController extends Controller
         }, 200, [
             'Content-Type' => $mime !== '' ? $mime : 'application/octet-stream',
             'Content-Disposition' => 'inline; filename="'.$filename.'"',
+            'Cache-Control' => 'private, no-store, max-age=0',
+            'Pragma' => 'no-cache',
         ]);
     }
 

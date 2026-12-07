@@ -3,14 +3,13 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
-use App\Models\OtpCode;
 use App\Models\User;
+use App\Services\Auth\OtpVerificationService;
 use App\Services\Commerce\GuestCheckoutCartHandoff;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
@@ -21,7 +20,11 @@ class RegisterController extends Controller
         return view('auth.register');
     }
 
-    public function store(Request $request, GuestCheckoutCartHandoff $cartHandoff): RedirectResponse|JsonResponse
+    public function store(
+        Request $request,
+        GuestCheckoutCartHandoff $cartHandoff,
+        OtpVerificationService $otpVerification
+    ): RedirectResponse|JsonResponse
     {
         $validated = $request->validate([
             'phone' => ['required', 'string', 'max:20'],
@@ -32,13 +35,13 @@ class RegisterController extends Controller
         ]);
         $cartHandoff->assertPhoneMatchesPendingHandoff($request, $validated['phone']);
 
+        $otpVerification->verify($request, $validated['phone'], 'register', (string) $validated['otp_code']);
+
         if (User::query()->where('phone', $validated['phone'])->exists()) {
             throw ValidationException::withMessages([
                 'phone' => 'این شماره موبایل قبلا ثبت نام شده است.',
             ]);
         }
-
-        $this->consumeOtpOrFail($validated['phone'], 'register', (string) $validated['otp_code']);
 
         $fullName = trim((string) ($validated['name'] ?? '')) ?: $validated['phone'];
 
@@ -72,30 +75,5 @@ class RegisterController extends Controller
         return $redirect;
     }
 
-    private function consumeOtpOrFail(string $phone, string $purpose, string $code): void
-    {
-        $otp = OtpCode::query()
-            ->where('phone', $phone)
-            ->where('purpose', $purpose)
-            ->whereNull('consumed_at')
-            ->where('expires_at', '>', now())
-            ->latest('id')
-            ->first();
 
-        if (! $otp) {
-            throw ValidationException::withMessages([
-                'otp_code' => 'کد نامعتبر است یا منقضی شده است.',
-            ]);
-        }
-
-        $otp->increment('attempts');
-
-        if (! Hash::check($code, $otp->code_hash)) {
-            throw ValidationException::withMessages([
-                'otp_code' => 'کد نامعتبر است.',
-            ]);
-        }
-
-        $otp->forceFill(['consumed_at' => now()])->save();
-    }
 }

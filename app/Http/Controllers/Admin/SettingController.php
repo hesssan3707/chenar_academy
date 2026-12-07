@@ -399,6 +399,7 @@ class SettingController extends Controller
         }
 
         Cache::forget('theme.active');
+        Cache::forget('theme.assets.spa');
 
         return redirect()->route('admin.settings.index');
     }
