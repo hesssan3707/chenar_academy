@@ -124,4 +124,25 @@
             </article>
         @endforeach
     </div>
+
+    <article class="settings-background-card settings-background-card--video">
+        <h3 class="settings-background-card__title">ویدیوی پس‌زمینه صفحه خانه</h3>
+        <p class="settings-backgrounds__note">اختیاری؛ فقط MP4 یا WebM تا حجم ۲۰ مگابایت. با تنظیم ویدیو، پس‌زمینه دسکتاپ صفحه خانه از ویدیو پخش می‌شود؛ تصویر پس‌زمینه صفحه خانه برای موبایل و حالت کاهش حرکت استفاده می‌شود.</p>
+        <label class="field">
+            <span class="field__label">بارگذاری ویدیو</span>
+            <input type="file" name="background_home_video_file" accept="video/mp4,video/webm,.mp4,.webm">
+        </label>
+        @error('background_home_video_file')
+            <div class="field__error">{{ $message }}</div>
+        @enderror
+        @if (! empty($backgroundHomeVideoPreviewUrl))
+            <div class="settings-background-variant__preview">
+                <video src="{{ $backgroundHomeVideoPreviewUrl }}" controls muted playsinline preload="metadata" style="width:min(100%, 480px);max-height:260px;border-radius:12px"></video>
+            </div>
+            <label class="field field--checkbox">
+                <input type="checkbox" name="background_home_video_clear" value="1">
+                <span>حذف ویدیوی فعلی</span>
+            </label>
+        @endif
+    </article>
 </div>

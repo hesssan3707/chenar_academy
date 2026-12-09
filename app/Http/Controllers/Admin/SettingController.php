@@ -41,6 +41,7 @@ class SettingController extends Controller
         $logoMediaId = null;
         $backgroundDefaultMediaId = null;
         $backgroundHomeMediaId = null;
+        $backgroundHomeVideoMediaId = null;
         $backgroundVideosMediaId = null;
         $backgroundBookletsMediaId = null;
         $backgroundOtherMediaId = null;
@@ -48,6 +49,7 @@ class SettingController extends Controller
         $logoPreviewUrl = null;
         $backgroundDefaultPreviewUrl = null;
         $backgroundHomePreviewUrl = null;
+        $backgroundHomeVideoPreviewUrl = null;
         $backgroundVideosPreviewUrl = null;
         $backgroundBookletsPreviewUrl = null;
         $backgroundOtherPreviewUrl = null;
@@ -85,6 +87,7 @@ class SettingController extends Controller
             if (is_array($backgroundValue)) {
                 $backgroundDefaultMediaId = isset($backgroundValue['default_media_id']) && is_numeric($backgroundValue['default_media_id']) ? (int) $backgroundValue['default_media_id'] : null;
                 $backgroundHomeMediaId = isset($backgroundValue['home_media_id']) && is_numeric($backgroundValue['home_media_id']) ? (int) $backgroundValue['home_media_id'] : null;
+                $backgroundHomeVideoMediaId = isset($backgroundValue['home_video_media_id']) && is_numeric($backgroundValue['home_video_media_id']) ? (int) $backgroundValue['home_video_media_id'] : null;
                 $backgroundVideosMediaId = isset($backgroundValue['videos_media_id']) && is_numeric($backgroundValue['videos_media_id']) ? (int) $backgroundValue['videos_media_id'] : null;
                 $backgroundBookletsMediaId = isset($backgroundValue['booklets_media_id']) && is_numeric($backgroundValue['booklets_media_id']) ? (int) $backgroundValue['booklets_media_id'] : null;
                 $backgroundOtherMediaId = isset($backgroundValue['other_media_id']) && is_numeric($backgroundValue['other_media_id']) ? (int) $backgroundValue['other_media_id'] : null;
@@ -99,6 +102,7 @@ class SettingController extends Controller
                     $logoMediaId,
                     $backgroundDefaultMediaId,
                     $backgroundHomeMediaId,
+                    $backgroundHomeVideoMediaId,
                     $backgroundVideosMediaId,
                     $backgroundBookletsMediaId,
                     $backgroundOtherMediaId,
@@ -132,6 +136,10 @@ class SettingController extends Controller
                 $logoPreviewUrl = $previewUrlFor($logoMediaId);
                 $backgroundDefaultPreviewUrl = $previewUrlFor($backgroundDefaultMediaId);
                 $backgroundHomePreviewUrl = $previewUrlFor($backgroundHomeMediaId);
+                $homeVideoMedia = $backgroundHomeVideoMediaId ? $mediaById->get($backgroundHomeVideoMediaId) : null;
+                if ($homeVideoMedia && $homeVideoMedia->disk === 'public' && (string) $homeVideoMedia->path !== '' && in_array(strtolower((string) $homeVideoMedia->mime_type), ['video/mp4', 'video/webm'], true)) {
+                    $backgroundHomeVideoPreviewUrl = route('media.stream', $homeVideoMedia->id);
+                }
                 $backgroundVideosPreviewUrl = $previewUrlFor($backgroundVideosMediaId);
                 $backgroundBookletsPreviewUrl = $previewUrlFor($backgroundBookletsMediaId);
                 $backgroundOtherPreviewUrl = $previewUrlFor($backgroundOtherMediaId);
@@ -162,6 +170,8 @@ class SettingController extends Controller
             'logoMediaId' => $logoMediaId,
             'backgroundDefaultMediaId' => $backgroundDefaultMediaId,
             'backgroundHomeMediaId' => $backgroundHomeMediaId,
+            'backgroundHomeVideoMediaId' => $backgroundHomeVideoMediaId,
+            'backgroundHomeVideoPreviewUrl' => $backgroundHomeVideoPreviewUrl,
             'backgroundVideosMediaId' => $backgroundVideosMediaId,
             'backgroundBookletsMediaId' => $backgroundBookletsMediaId,
             'backgroundOtherMediaId' => $backgroundOtherMediaId,
@@ -215,6 +225,8 @@ class SettingController extends Controller
             'background_other_media_id' => $backgroundRule,
             'background_default_file' => ['nullable', 'file', 'image', 'max:10240'],
             'background_home_file' => ['nullable', 'file', 'image', 'max:10240'],
+            'background_home_video_file' => ['nullable', 'file', 'mimes:mp4,webm', 'mimetypes:video/mp4,video/webm', 'max:20480'],
+            'background_home_video_clear' => ['nullable', 'boolean'],
             'background_videos_file' => ['nullable', 'file', 'image', 'max:10240'],
             'background_booklets_file' => ['nullable', 'file', 'image', 'max:10240'],
             'background_other_file' => ['nullable', 'file', 'image', 'max:10240'],
@@ -328,6 +340,11 @@ class SettingController extends Controller
             $logoMediaId = ($validated['logo_media_id'] ?? null) !== null ? (int) $validated['logo_media_id'] : null;
             $backgroundDefaultMediaId = ($validated['background_default_media_id'] ?? null) !== null ? (int) $validated['background_default_media_id'] : null;
             $backgroundHomeMediaId = ($validated['background_home_media_id'] ?? null) !== null ? (int) $validated['background_home_media_id'] : null;
+            $backgroundSetting = Setting::query()->where('key', 'ui.backgrounds')->first();
+            $backgroundValue = $backgroundSetting?->value;
+            $backgroundHomeVideoMediaId = is_array($backgroundValue) && is_numeric($backgroundValue['home_video_media_id'] ?? null)
+                ? (int) $backgroundValue['home_video_media_id']
+                : null;
             $backgroundVideosMediaId = ($validated['background_videos_media_id'] ?? null) !== null ? (int) $validated['background_videos_media_id'] : null;
             $backgroundBookletsMediaId = ($validated['background_booklets_media_id'] ?? null) !== null ? (int) $validated['background_booklets_media_id'] : null;
             $backgroundOtherMediaId = ($validated['background_other_media_id'] ?? null) !== null ? (int) $validated['background_other_media_id'] : null;
@@ -351,6 +368,13 @@ class SettingController extends Controller
                 $homeFile = $request->file('background_home_file');
                 if ($homeFile instanceof UploadedFile) {
                     $backgroundHomeMediaId = $this->storeUploadedMedia($homeFile, 'public', 'media')->id;
+                }
+
+                $homeVideoFile = $request->file('background_home_video_file');
+                if ($homeVideoFile instanceof UploadedFile) {
+                    $backgroundHomeVideoMediaId = $this->storeUploadedMedia($homeVideoFile, 'public', 'media')->id;
+                } elseif ($request->boolean('background_home_video_clear')) {
+                    $backgroundHomeVideoMediaId = null;
                 }
 
                 $videosFile = $request->file('background_videos_file');
@@ -386,6 +410,7 @@ class SettingController extends Controller
                 ['value' => [
                     'default_media_id' => $backgroundDefaultMediaId,
                     'home_media_id' => $backgroundHomeMediaId,
+                    'home_video_media_id' => $backgroundHomeVideoMediaId,
                     'videos_media_id' => $backgroundVideosMediaId,
                     'booklets_media_id' => $backgroundBookletsMediaId,
                     'other_media_id' => $backgroundOtherMediaId,

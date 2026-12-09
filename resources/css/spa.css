@@ -38,6 +38,20 @@ body.spa-body {
     background-repeat: no-repeat;
 }
 
+.spa-background__video {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    opacity: 0;
+    transition: opacity 400ms ease;
+}
+
+.spa-background__video.is-visible {
+    opacity: 1;
+}
+
 .spa-background__layer.is-visible {
     opacity: 1;
 }

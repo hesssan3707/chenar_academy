@@ -248,6 +248,7 @@ class AppServiceProvider extends ServiceProvider
 
             $backgrounds = [
                 'home' => '',
+                'home_video' => '',
                 'videos' => '',
                 'booklets' => '',
                 'other' => '',
@@ -309,6 +310,7 @@ class AppServiceProvider extends ServiceProvider
                 'booklets' => isset($value['booklets_media_id']) && is_numeric($value['booklets_media_id']) ? (int) $value['booklets_media_id'] : null,
                 'other' => isset($value['other_media_id']) && is_numeric($value['other_media_id']) ? (int) $value['other_media_id'] : null,
             ];
+            $homeVideoMediaId = isset($value['home_video_media_id']) && is_numeric($value['home_video_media_id']) ? (int) $value['home_video_media_id'] : null;
             $mobileMap = [
                 'default' => isset($value['default_mobile_media_id']) && is_numeric($value['default_mobile_media_id']) ? (int) $value['default_mobile_media_id'] : null,
                 'home' => isset($value['home_mobile_media_id']) && is_numeric($value['home_mobile_media_id']) ? (int) $value['home_mobile_media_id'] : null,
@@ -317,7 +319,7 @@ class AppServiceProvider extends ServiceProvider
                 'other' => isset($value['other_mobile_media_id']) && is_numeric($value['other_mobile_media_id']) ? (int) $value['other_mobile_media_id'] : null,
             ];
 
-            $ids = collect([...array_values($map), ...array_values($mobileMap)])->filter(fn ($id) => is_int($id) && $id > 0)->unique()->values();
+            $ids = collect([...array_values($map), ...array_values($mobileMap), $homeVideoMediaId])->filter(fn ($id) => is_int($id) && $id > 0)->unique()->values();
             if ($logoMediaId && $logoMediaId > 0) {
                 $ids = $ids->push($logoMediaId)->unique()->values();
             }
@@ -331,6 +333,11 @@ class AppServiceProvider extends ServiceProvider
             }
 
             $mediaById = Media::query()->whereIn('id', $ids)->get()->keyBy('id');
+
+            $homeVideoMedia = $homeVideoMediaId ? $mediaById->get($homeVideoMediaId) : null;
+            if ($homeVideoMedia && $homeVideoMedia->disk === 'public' && (string) $homeVideoMedia->path !== '' && in_array(strtolower((string) $homeVideoMedia->mime_type), ['video/mp4', 'video/webm'], true)) {
+                $backgrounds['home_video'] = $mediaUrl($homeVideoMedia);
+            }
 
             if ($logoMediaId && $logoMediaId > 0) {
                 $logoMedia = $mediaById->get($logoMediaId);
