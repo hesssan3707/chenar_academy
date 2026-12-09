@@ -75,7 +75,7 @@
                 </div>
             @else
                 <div class="table-wrap">
-                    <table class="table table--sm table--compact table--fixed">
+                    <table class="table table--sm table--compact table--fixed admin-orders-table">
                         <thead>
                             <tr>
                                 <th>کاربر</th>
@@ -119,9 +119,11 @@
                                         </span>
                                     </td>
                                     <td class="admin-nowrap">{{ $order->created_at ? jdate($order->created_at)->format('Y/m/d H:i') : '—' }}</td>
-                                    <td class="admin-nowrap">
-                                        <a class="btn btn--ghost btn--sm" href="{{ route('admin.orders.show', $order->id) }}">نمایش</a>
-                                        <a class="btn btn--ghost btn--sm" href="{{ route('admin.orders.edit', $order->id) }}">ویرایش</a>
+                                    <td class="admin-order-actions-cell">
+                                        <div class="admin-order-actions">
+                                            <a class="btn btn--ghost btn--sm" href="{{ route('admin.orders.show', $order->id) }}">نمایش</a>
+                                            <a class="btn btn--ghost btn--sm" href="{{ route('admin.orders.edit', $order->id) }}">ویرایش</a>
+                                        </div>
                                     </td>
                                 </tr>
                             @endforeach

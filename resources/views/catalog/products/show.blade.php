@@ -54,7 +54,7 @@
                     </div>
                     @endif
 
-                    <div class="p-6 detail-scroll">
+                    <div class="p-6 detail-scroll product-detail-scroll">
                         <h1 class="h3 mb-2">{{ $product->title }}</h1>
 
                         @if ($institutionTitle || $categoryTitle || $publishedAtLabel || (($product->type ?? null) === 'video') || $hasFullVideo || $hasBookletFile)
@@ -163,7 +163,7 @@
                         </div>
                     @endif
 
-                    <div class="p-6 detail-scroll">
+                    <div class="p-6 detail-scroll product-detail-scroll">
                         @if (($product->type ?? null) === 'video')
                             <div class="detail-section">
                                 <div class="detail-section__head">
@@ -370,7 +370,7 @@
             @if ($showFeedbackCol)
                 <div class="detail-col" data-detail-panel="feedback" role="tabpanel">
                     <div class="detail-card panel p-0 bg-white/5 border border-white/10 rounded-2xl overflow-hidden">
-                        <div class="p-6 detail-scroll">
+                        <div class="p-6 detail-scroll product-detail-scroll">
                             @if (in_array((string) ($product->type ?? ''), ['video', 'note'], true))
                                 @if (($ratingsArePublic ?? false))
                                     <div class="flex items-center gap-3 mb-4" aria-label="میانگین امتیاز {{ number_format((float) ($avgRating ?? 0), 1) }} از ۵">
